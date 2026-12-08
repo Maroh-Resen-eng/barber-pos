@@ -1,0 +1,31 @@
+{
+  "id": "/barber-pos/",
+  "name": "Mano Negra Barber POS + RH",
+  "short_name": "Mano Negra POS",
+  "description": "Sistema de Punto de Venta, Sillones en Vivo, Agenda, Checador y Nómina para Mano Negra Barbería.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0d11",
+  "theme_color": "#0b0d11",
+  "lang": "es-MX",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
