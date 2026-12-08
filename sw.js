@@ -1,4 +1,4 @@
-const CACHE_NAME = 'manonegra-pos-v2.0.0';
+const CACHE_NAME = 'manonegra-pos-v2.0.3';
 const ASSETS = [
   './',
   './index.html',
@@ -32,10 +32,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (
     req.mode === 'navigate' ||
-    req.url.endsWith('.html') ||
-    req.url.endsWith('.css') ||
-    req.url.endsWith('.js') ||
-    req.url.endsWith('version.json')
+    /\.(html|css|js)(\?.*)?$/i.test(req.url) ||
+    req.url.indexOf('version.json') !== -1
   ) {
     event.respondWith(
       fetch(req)
