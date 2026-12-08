@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Barber POS + RH · Motor Limpio v1.0.0</title>
+<title>Barber POS + RH · Motor Limpio v1.1.0</title>
 <style>
 :root{
   --bg:#0d0e11;
@@ -194,6 +194,16 @@ tr:hover td{background:rgba(255,255,255,.02);}
 /* Locked Firewall Screen */
 .lock-screen{text-align:center;padding:42px 20px;max-width:420px;margin:20px auto;background:var(--surface);border:1px solid var(--border);border-radius:14px;}
 
+/* 4-Chair Live Board */
+.chair-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px;}
+@media (max-width:960px){.chair-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media (max-width:520px){.chair-grid{grid-template-columns:1fr;}}
+.chair-card{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:11px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;}
+.chair-card.busy{border-color:var(--gold);background:linear-gradient(180deg,rgba(212,162,76,.12),var(--surface-2));}
+.chair-head{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.chair-title{font-weight:900;font-size:13px;}
+.chair-body{font-size:12px;color:var(--muted);min-height:42px;}
+
 /* Print 80mm Ticket */
 #printArea{display:none;}
 @media print{
@@ -265,7 +275,7 @@ tr:hover td{background:rgba(255,255,255,.02);}
       <div class="brand-logo" style="width:44px;height:44px;font-size:18px;">MN</div>
       <div>
         <h2 style="margin:0;font-size:19px;">Arranque de Sucursal · POS + RH Offline</h2>
-        <div style="font-size:12px;color:var(--muted);">Motor limpio v1.0.0 · 0 datos sensibles en código · SHA-256 local en file://</div>
+        <div style="font-size:12px;color:var(--muted);">Motor limpio v1.1.0 · 0 datos sensibles en código · SHA-256 local en file://</div>
       </div>
     </div>
 
@@ -356,6 +366,14 @@ const STORAGE_KEY = 'MN_BARBER_POS_V1';
 const DAY_KEYS = ['sun','mon','tue','wed','thu','fri','sat'];
 const DAY_LABELS = {mon:'Lunes',tue:'Martes',wed:'Miércoles',thu:'Jueves',fri:'Viernes',sat:'Sábado',sun:'Domingo'};
 const DENOMS = [1000,500,200,100,50,20,10,5,2,1,0.5];
+const RATE_KEYS = [
+  {key:'corte_barba', label:'Corte / Barba'},
+  {key:'wolf', label:'Wolf Pack'},
+  {key:'stile', label:'Stile Pack'},
+  {key:'master', label:'Master Pack'},
+  {key:'adicional', label:'Adicional'}
+];
+const DEFAULT_DRINKS = ['Sin bebida','Agua','Refresco','Cerveza','Café'];
 
 const SHA256_K = [
   0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
@@ -495,7 +513,7 @@ function getSaturdayOfWeek(monStr){
 function createBlankState(){
   return {
     meta: {
-      schemaVersion: '1.0.0',
+      schemaVersion: '1.1.0',
       appName: 'Barber POS + RH',
       storageKey: STORAGE_KEY,
       seedType: 'MANUAL_INIT',
@@ -504,6 +522,7 @@ function createBlankState(){
     branch: {
       branchId: '',
       name: '',
+      ownerName: '',
       address: '',
       phone: '',
       whatsappConfirmationHeader: '',
@@ -511,19 +530,20 @@ function createBlankState(){
       nextEmployeeSeq: 1,
       nextTicketSeq: 1,
       nextAppointmentSeq: 1,
-      chairsCount: 0,
+      chairsCount: 4,
       schedule: {
         mon:{open:'11:00',close:'20:30',closed:false},
         tue:{open:'11:00',close:'20:30',closed:false},
         wed:{open:'11:00',close:'20:30',closed:false},
         thu:{open:'11:00',close:'20:30',closed:false},
         fri:{open:'11:00',close:'20:30',closed:false},
-        sat:{open:'11:00',close:'18:30',closed:false},
+        sat:{open:'11:00',close:'19:00',closed:false},
         sun:{open:'',close:'',closed:true}
       }
     },
     security: {
       hashAlgorithm: 'SHA-256-VANILLA-OFFLINE',
+      masterName: '',
       masterPinHash: null,
       requiresFirstTimeSetup: true,
       payrollAutoLockSeconds: 60,
@@ -535,7 +555,8 @@ function createBlankState(){
       ticketWidthMm: 80,
       payCycle: 'weekly',
       payDay: 'saturday',
-      defaultScheme: 'commission',
+      defaultScheme: 'fixed_per_service',
+      defaultFixedRates: {corte_barba:0, wolf:0, stile:0, master:0, adicional:0},
       defaultServiceCommissionPct: 0,
       defaultProductCommissionPct: 0,
       defaultChairRentWeekly: 0,
@@ -549,9 +570,10 @@ function createBlankState(){
       defaultDepositAmount: 0
     },
     catalog: {
-      serviceCategories: ['Corte','Barba','Combo','Infantil','Tratamiento'],
+      serviceCategories: ['Corte','Barba','Combo','Adicional','Infantil','Tratamiento'],
       productCategories: ['Pomadas y Ceras','Aceites y Bálsamos','Shampoo y Cuidado','Accesorios'],
       supplyCategories: ['Navajas y Cuchillas','Higiene y Desinfección','Talco y Lociones','Consumibles de Sillón'],
+      courtesyDrinks: DEFAULT_DRINKS.slice(),
       services: [],
       retailProducts: [],
       cabinSupplies: []
@@ -567,6 +589,7 @@ function createBlankState(){
       clients: [],
       appointments: [],
       walkInQueue: [],
+      activeChairs: [],
       sales: [],
       cashSessions: [],
       cashMovements: [],
@@ -589,13 +612,18 @@ function normalizeState(raw){
     operations: Object.assign({}, base.operations, raw.operations || {})
   };
   out.branch.schedule = Object.assign({}, base.branch.schedule, (raw.branch && raw.branch.schedule) || {});
-  ['services','retailProducts','cabinSupplies','serviceCategories','productCategories','supplyCategories'].forEach(k => {
+  out.payrollConfig.defaultFixedRates = Object.assign(
+    {corte_barba:0, wolf:0, stile:0, master:0, adicional:0},
+    (raw.payrollConfig && raw.payrollConfig.defaultFixedRates) || {}
+  );
+  if(!out.branch.chairsCount || out.branch.chairsCount < 1) out.branch.chairsCount = 4;
+  ['services','retailProducts','cabinSupplies','serviceCategories','productCategories','supplyCategories','courtesyDrinks'].forEach(k => {
     if(!Array.isArray(out.catalog[k])) out.catalog[k] = base.catalog[k];
   });
   ['employees','attendanceLogs','absenceRecords','payrollAdvances','payrollRuns'].forEach(k => {
     if(!Array.isArray(out.hr[k])) out.hr[k] = [];
   });
-  ['clients','appointments','walkInQueue','sales','cashSessions','cashMovements','auditLog'].forEach(k => {
+  ['clients','appointments','walkInQueue','activeChairs','sales','cashSessions','cashMovements','auditLog'].forEach(k => {
     if(!Array.isArray(out.operations[k])) out.operations[k] = [];
   });
   return out;
@@ -664,6 +692,10 @@ function getDraftCart(){
       clientName: '',
       appointmentId: '',
       walkInId: '',
+      chairNumber: 0,
+      startTime: '',
+      endTime: '',
+      courtesyDrink: 'Sin bebida',
       items: [],
       discount: 0,
       discountReason: '',
@@ -671,6 +703,7 @@ function getDraftCart(){
       tipMethod: 'cash'
     };
   }
+  if(!state.operations.draftCart.courtesyDrink) state.operations.draftCart.courtesyDrink = 'Sin bebida';
   return state.operations.draftCart;
 }
 
@@ -681,6 +714,10 @@ function clearDraftCart(){
     clientName: '',
     appointmentId: '',
     walkInId: '',
+    chairNumber: 0,
+    startTime: '',
+    endTime: '',
+    courtesyDrink: 'Sin bebida',
     items: [],
     discount: 0,
     discountReason: '',
@@ -807,7 +844,7 @@ function requestMasterPin(actionLabel, onSuccess){
   }
   let entered = '';
   openModal({
-    title: 'Autorización PIN Master',
+    title: 'Autorización PIN Master' + (state.security.masterName ? ' · ' + state.security.masterName : ''),
     bodyHtml:
       '<div style="text-align:center;">' +
         '<div style="font-size:13px;color:var(--muted);margin-bottom:8px;">Acción protegida: <b style="color:var(--gold);">' + esc(actionLabel) + '</b></div>' +
@@ -1082,6 +1119,7 @@ function renderPOS(){
   }
 
   el.innerHTML = warnings +
+  renderChairsBoard() +
   '<div class="pos-layout">' +
     '<div>' +
       '<div class="card">' +
@@ -1160,6 +1198,14 @@ function renderPOS(){
             : '<div class="empty" style="padding:18px 8px;">Toca un servicio o producto para agregarlo al ticket.</div>') +
         '</div>' +
 
+        '<div class="grid grid-2" style="margin-top:8px;">' +
+          '<div><label>Bebida de Cortesía</label><select onchange="posSetDrink(this.value)">' +
+            (state.catalog.courtesyDrinks || DEFAULT_DRINKS).map(d =>
+              '<option value="' + esc(d) + '"' + (cart.courtesyDrink === d ? ' selected' : '') + '>' + esc(d) + '</option>'
+            ).join('') +
+          '</select></div>' +
+          '<div><label>Tiempo Sillón</label><input readonly value="' + esc(cart.startTime ? (cart.startTime + (cart.endTime ? ' → ' + cart.endTime : ' (en curso)')) : 'Directo') + '"></div>' +
+        '</div>' +
         '<div style="display:flex;gap:6px;margin-top:8px;">' +
           '<button class="btn btn-sm btn-ghost" style="flex:1;" onclick="posApplyDiscountFlow()">Descuento (PIN Master)</button>' +
           '<button class="btn btn-sm btn-ghost" style="flex:1;" onclick="posTipModal()">Propina: ' + money(tip) + '</button>' +
@@ -1211,6 +1257,135 @@ function renderClientHintBadge(clientId){
   '</div>';
 }
 
+
+function renderChairsBoard(){
+  const count = Math.max(4, Number(state.branch.chairsCount) || 4);
+  const activeBarbers = state.hr.employees.filter(e => e.active);
+  const cards = [];
+  for(let n = 1; n <= count; n++){
+    const assigned = activeBarbers.find(b => Number(b.chairNumber) === n) || null;
+    const active = state.operations.activeChairs.find(c => Number(c.chairNumber) === n) || null;
+    cards.push(
+      '<div class="chair-card' + (active ? ' busy' : '') + '">' +
+        '<div class="chair-head">' +
+          '<span class="chair-title">Sillón #' + n + (assigned ? ' · ' + esc(assigned.fullName) : '') + '</span>' +
+          '<span class="pill ' + (active ? 'gold' : 'ok') + '">' + (active ? ('EN SILLÓN ' + esc(active.startTime)) : 'LIBRE') + '</span>' +
+        '</div>' +
+        '<div class="chair-body">' +
+          (active
+            ? '<div><b>' + esc(active.barberName) + '</b> · ' + esc(active.clientName || 'Cliente mostrador') + '</div>' +
+              '<div>' + esc(active.serviceName || 'Servicio por definir') + ' · Bebida: <b>' + esc(active.courtesyDrink || 'Sin bebida') + '</b></div>'
+            : '<div>' + (assigned ? ('Listo para iniciar turno con ' + esc(assigned.fullName) + '.') : 'Sillón disponible (asigna barbero al iniciar o en Admin).') + '</div>') +
+        '</div>' +
+        '<div style="display:flex;gap:6px;">' +
+          (active
+            ? '<button class="btn btn-sm btn-gold" style="flex:1;" onclick="finishChairToPOS(' + n + ')">Finalizar y Cobrar</button>' +
+              '<button class="btn btn-sm btn-ghost" onclick="cancelChairSession(' + n + ')">✕</button>'
+            : '<button class="btn btn-sm btn-ok" style="flex:1;" onclick="openStartChairModal(' + n + ')">Iniciar Servicio</button>') +
+        '</div>' +
+      '</div>'
+    );
+  }
+  return '<div class="card" style="padding:12px 14px;">' +
+    '<div class="card-header" style="margin-bottom:8px;"><h3 class="card-title">Tablero en Vivo · ' + count + ' Sillones</h3><span style="font-size:12px;color:var(--muted);">Inicio / Finalizó + Bebida de cortesía</span></div>' +
+    '<div class="chair-grid">' + cards.join('') + '</div>' +
+  '</div>';
+}
+
+function posSetDrink(d){
+  const cart = getDraftCart();
+  cart.courtesyDrink = d || 'Sin bebida';
+  saveState();
+}
+
+function openStartChairModal(chairNo){
+  const barbers = state.hr.employees.filter(e => e.active);
+  const services = state.catalog.services.filter(s => s.active);
+  const assigned = barbers.find(b => Number(b.chairNumber) === Number(chairNo));
+  const drinks = state.catalog.courtesyDrinks || DEFAULT_DRINKS;
+  openModal({
+    title: 'Iniciar Servicio · Sillón #' + chairNo,
+    bodyHtml:
+      '<div class="grid grid-2">' +
+        '<div><label>Barbero</label><select id="chBarber">' +
+          '<option value="">— Seleccionar —</option>' +
+          barbers.map(b => '<option value="' + esc(b.employeeId) + '"' + (assigned && assigned.employeeId === b.employeeId ? ' selected' : '') + '>' + esc(b.fullName) + ' (' + esc(b.employeeId) + ')</option>').join('') +
+        '</select></div>' +
+        '<div><label>Cliente (Opcional)</label><input id="chClient" placeholder="Ej. Mostrador"></div>' +
+        '<div><label>Servicio Inicial</label><select id="chService">' +
+          '<option value="">— Seleccionar —</option>' +
+          services.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + ' (' + money(s.price) + ')</option>').join('') +
+        '</select></div>' +
+        '<div><label>Bebida de Cortesía</label><select id="chDrink">' +
+          drinks.map(d => '<option value="' + esc(d) + '">' + esc(d) + '</option>').join('') +
+        '</select></div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-ok" onclick="startChairSession(' + chairNo + ')">Iniciar Ahora (' + nowTimeStr() + ')</button>'
+  });
+}
+
+function startChairSession(chairNo){
+  const bId = document.getElementById('chBarber').value;
+  const barber = state.hr.employees.find(e => e.employeeId === bId);
+  if(!barber){ toast('Selecciona el barbero que atiende el sillón.', 'warn'); return; }
+  const sId = document.getElementById('chService').value;
+  const svc = state.catalog.services.find(s => s.id === sId);
+  const clientName = document.getElementById('chClient').value.trim() || 'Mostrador';
+  const drink = document.getElementById('chDrink').value || 'Sin bebida';
+
+  state.operations.activeChairs = state.operations.activeChairs.filter(c => Number(c.chairNumber) !== Number(chairNo));
+  state.operations.activeChairs.push({
+    chairNumber: Number(chairNo),
+    barberId: barber.employeeId,
+    barberName: barber.fullName,
+    clientName: clientName,
+    serviceId: svc ? svc.id : '',
+    serviceName: svc ? svc.name : '',
+    courtesyDrink: drink,
+    startTime: nowTimeStr(),
+    startedAt: nowIso()
+  });
+  saveState();
+  closeModal();
+  renderPOS();
+  toast('Sillón #' + chairNo + ' iniciado (' + nowTimeStr() + ').', 'ok');
+}
+
+function finishChairToPOS(chairNo){
+  const ch = state.operations.activeChairs.find(c => Number(c.chairNumber) === Number(chairNo));
+  if(!ch) return;
+  const cart = getDraftCart();
+  cart.barberId = ch.barberId;
+  cart.clientName = ch.clientName || 'Mostrador';
+  cart.chairNumber = ch.chairNumber;
+  cart.startTime = ch.startTime;
+  cart.endTime = nowTimeStr();
+  cart.courtesyDrink = ch.courtesyDrink || 'Sin bebida';
+  if(ch.serviceId){
+    const svc = state.catalog.services.find(s => s.id === ch.serviceId);
+    if(svc){
+      const ex = cart.items.find(x => x.type === 'service' && x.id === svc.id);
+      if(ex) ex.qty += 1;
+      else cart.items.push({
+        type:'service', id:svc.id, name:svc.name, price:Number(svc.price)||0, cost:0,
+        rateKey: svc.rateKey || '', commissionEligible: svc.commissionEligible !== false, qty:1
+      });
+    }
+  }
+  state.operations.activeChairs = state.operations.activeChairs.filter(c => Number(c.chairNumber) !== Number(chairNo));
+  saveState();
+  renderPOS();
+  toast('Sillón #' + chairNo + ' finalizado (' + cart.startTime + ' → ' + cart.endTime + '). Listo para cobrar.', 'ok');
+}
+
+function cancelChairSession(chairNo){
+  confirmDialog('Liberar Sillón #' + chairNo, '¿Cancelar el servicio en curso en este sillón sin cobrar?', () => {
+    state.operations.activeChairs = state.operations.activeChairs.filter(c => Number(c.chairNumber) !== Number(chairNo));
+    saveState();
+    renderPOS();
+  }, true);
+}
+
 function posSelectBarber(empId){
   const cart = getDraftCart();
   cart.barberId = empId;
@@ -1251,6 +1426,7 @@ function posAddItem(type, id){
       name: src.name,
       price: Number(src.price) || 0,
       cost: Number(src.cost) || 0,
+      rateKey: type === 'service' ? (src.rateKey || '') : '',
       commissionEligible: type === 'service' ? (src.commissionEligible !== false) : true,
       qty: 1
     });
@@ -1472,6 +1648,10 @@ function finalizeSale(){
       barberName: barber.fullName,
       clientId: cart.clientId || null,
       clientName: cart.clientName || 'Mostrador',
+      chairNumber: cart.chairNumber || 0,
+      startTime: cart.startTime || '',
+      endTime: cart.endTime || nowTimeStr(),
+      courtesyDrink: cart.courtesyDrink || 'Sin bebida',
       items: JSON.parse(JSON.stringify(cart.items)),
       subtotal: subtotal,
       discount: discount,
@@ -1862,7 +2042,7 @@ function sendApptToPOS(id){
     if(svc){
       cart.items.push({
         type:'service', id:svc.id, name:svc.name, price:Number(svc.price)||0, cost:0,
-        commissionEligible: svc.commissionEligible !== false, qty:1
+        rateKey: svc.rateKey || '', commissionEligible: svc.commissionEligible !== false, qty:1
       });
     }
   }
@@ -1924,7 +2104,7 @@ function sendWalkInToPOS(id){
   if(w.serviceId){
     const svc = state.catalog.services.find(s => s.id === w.serviceId);
     if(svc){
-      cart.items.push({type:'service', id:svc.id, name:svc.name, price:Number(svc.price)||0, cost:0, commissionEligible: svc.commissionEligible !== false, qty:1});
+      cart.items.push({type:'service', id:svc.id, name:svc.name, price:Number(svc.price)||0, cost:0, rateKey: svc.rateKey || '', commissionEligible: svc.commissionEligible !== false, qty:1});
     }
   }
   saveState();
@@ -2161,11 +2341,17 @@ function computeCashSessionExpected(sess){
   const cashInExtra = movs.filter(m => m.type === 'in').reduce((s, m) => s + Number(m.amount), 0);
   const cashExpenses = movs.filter(m => m.type === 'out').reduce((s, m) => s + Number(m.amount), 0);
   const cashAdvances = movs.filter(m => m.type === 'payroll_advance').reduce((s, m) => s + Number(m.amount), 0);
+  const drinksSummary = {};
+  sales.forEach(s => {
+    const dk = s.courtesyDrink || 'Sin bebida';
+    if(dk !== 'Sin bebida') drinksSummary[dk] = (drinksSummary[dk] || 0) + 1;
+  });
   const expectedDrawer = (Number(sess.openingCash) || 0) + cashSales + cashInExtra - cashExpenses - cashAdvances;
   return {
     salesCount: sales.length,
     cashSales, digitalSales, totalSales: cashSales + digitalSales,
-    cashTips, digitalTips, cashInExtra, cashExpenses, cashAdvances, expectedDrawer
+    cashTips, digitalTips, cashInExtra, cashExpenses, cashAdvances, expectedDrawer,
+    drinksSummary
   };
 }
 
@@ -2244,9 +2430,9 @@ function renderCash(){
             '<div><label>$' + d + '</label><input type="number" min="0" step="1" class="denom-in" data-val="' + d + '" value="0" oninput="recalcBlindCount()"></div>'
           ).join('') +
         '</div>' +
-        '<div class="kpi" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;">' +
-          '<span class="kpi-label">Total Efectivo Contado</span>' +
-          '<span class="kpi-val gold" id="blindCountTotal">$0.00</span>' +
+        '<div class="grid grid-2" style="margin-top:12px;">' +
+          '<div class="kpi"><span class="kpi-label">Total Efectivo Contado</span><div class="kpi-val gold" id="blindCountTotal">$0.00</div></div>' +
+          '<div class="kpi"><label>Fondo para Día Siguiente ($)</label><input type="number" min="0" step="10" id="nextDayFundInput" value="' + Number(sess.openingCash || 0) + '"></div>' +
         '</div>' +
         '<button class="btn btn-gold btn-block" style="margin-top:12px;" onclick="closeCashSessionFlow()">Ejecutar Corte Ciego (PIN Master)</button>' +
       '</div>' +
@@ -2394,19 +2580,24 @@ function closeCashSessionFlow(){
     counted += val * qty;
   });
 
+  const nextDayFund = Math.max(0, Number((document.getElementById('nextDayFundInput') || {}).value) || 0);
   requestMasterPin('Cerrar Caja y Revelar Corte Ciego', () => {
     const summary = computeCashSessionExpected(sess);
     const variance = counted - summary.expectedDrawer;
+    const ownerWithdrawal = Math.max(0, counted - nextDayFund);
     sess.status = 'closed';
     sess.closedTime = nowTimeStr();
     sess.closedAt = nowIso();
     sess.countedCash = counted;
+    sess.nextDayFund = nextDayFund;
+    sess.ownerWithdrawal = ownerWithdrawal;
     sess.denominations = breakdown;
     sess.summary = summary;
     sess.variance = variance;
-    logAudit('CASH_CLOSE', 'Esperado: ' + money(summary.expectedDrawer) + ' | Contado: ' + money(counted) + ' | Dif: ' + money(variance));
+    logAudit('CASH_CLOSE', 'Esperado: ' + money(summary.expectedDrawer) + ' | Contado: ' + money(counted) + ' | Fondo sig: ' + money(nextDayFund) + ' | Retiro: ' + money(ownerWithdrawal));
     saveState();
     renderCash();
+    const drinksEntries = Object.entries(summary.drinksSummary || {});
     openModal({
       title: 'Resultado del Corte Ciego',
       bodyHtml:
@@ -2415,11 +2606,14 @@ function closeCashSessionFlow(){
           '<div class="kpi"><div class="kpi-label">Esperado en Cajón</div><div class="kpi-val">' + money(summary.expectedDrawer) + '</div></div>' +
           '<div class="kpi"><div class="kpi-label">Efectivo Contado</div><div class="kpi-val gold">' + money(counted) + '</div></div>' +
           '<div class="kpi"><div class="kpi-label">Diferencia</div><div class="kpi-val ' + (Math.abs(variance)<0.01?'ok':(variance<0?'err':'gold')) + '">' + (variance>=0?'+':'') + money(variance) + '</div></div>' +
+          '<div class="kpi"><div class="kpi-label">Fondo Día Siguiente</div><div class="kpi-val">' + money(nextDayFund) + '</div></div>' +
+          '<div class="kpi"><div class="kpi-label">Retiro Dueño / Resguardo</div><div class="kpi-val ok">' + money(ownerWithdrawal) + '</div></div>' +
         '</div>' +
         '<div style="font-size:12px;color:var(--muted);margin-top:10px;">' +
           'Efectivo ventas: ' + money(summary.cashSales) + ' · Digital: ' + money(summary.digitalSales) +
           ' · Propinas efec/dig: ' + money(summary.cashTips) + ' / ' + money(summary.digitalTips) +
           ' · Gastos cajón: ' + money(summary.cashExpenses) + ' · Vales nómina cajón: ' + money(summary.cashAdvances) +
+          (drinksEntries.length ? '<br><b>Bebidas cortesía entregadas:</b> ' + drinksEntries.map(kv => esc(kv[0]) + ': ' + kv[1]).join(' · ') : '') +
         '</div>',
       footerHtml:
         '<button class="btn btn-gold" onclick="printCashSession(\'' + esc(sess.id) + '\')">Imprimir Corte 80mm</button>' +
@@ -2450,8 +2644,15 @@ function printCashSession(id){
     '<div class="p-row p-bold"><span>CONTADO CAJÓN:</span><span>' + money(s.countedCash) + '</span></div>' +
     '<div class="p-row p-bold"><span>DIFERENCIA:</span><span>' + (s.variance>=0?'+':'') + money(s.variance) + '</span></div>' +
     '<div class="p-line"></div>' +
+    '<div class="p-row"><span>Fondo Día Siguiente:</span><span>' + money(s.nextDayFund || 0) + '</span></div>' +
+    '<div class="p-row p-bold"><span>RETIRO DUEÑO:</span><span>' + money(s.ownerWithdrawal || 0) + '</span></div>' +
+    '<div class="p-line"></div>' +
     '<div class="p-row"><span>Propinas Efectivo:</span><span>' + money(sm.cashTips) + '</span></div>' +
     '<div class="p-row"><span>Propinas Digitales:</span><span>' + money(sm.digitalTips) + '</span></div>' +
+    (sm.drinksSummary && Object.keys(sm.drinksSummary).length
+      ? '<div class="p-line"></div><div class="p-bold">BEBIDAS CORTESIA:</div>' +
+        Object.entries(sm.drinksSummary).map(kv => '<div class="p-row"><span>' + esc(kv[0]) + ':</span><span>' + kv[1] + '</span></div>').join('')
+      : '') +
     '<div class="p-line"></div><div class="p-center">Firma Encargado / Master</div>';
   triggerPrint80mm(html);
 }
@@ -2567,14 +2768,25 @@ function calculatePayrollForRange(fromDate, toDate){
     const justified = empAbs.filter(a => a.type === 'justified').length;
 
     const empSales = sales.filter(s => s.barberId === emp.employeeId);
+    const rateCounts = {corte_barba:0, wolf:0, stile:0, master:0, adicional:0};
     let serviceGross = 0, productGross = 0, digitalTips = 0;
     empSales.forEach(s => {
-      // Proportional discount weight
       const factor = s.subtotal > 0 ? (s.total / s.subtotal) : 1;
       s.items.forEach(it => {
         const lineNet = (it.price * it.qty) * factor;
-        if(it.type === 'service' && it.commissionEligible !== false) serviceGross += lineNet;
-        else if(it.type === 'product') productGross += lineNet;
+        if(it.type === 'service' && it.commissionEligible !== false){
+          serviceGross += lineNet;
+          let rk = it.rateKey || '';
+          if(!rk){
+            const svcRef = state.catalog.services.find(x => x.id === it.id);
+            if(svcRef && svcRef.rateKey) rk = svcRef.rateKey;
+          }
+          if(rk && Object.prototype.hasOwnProperty.call(rateCounts, rk)){
+            rateCounts[rk] += Number(it.qty) || 0;
+          }
+        } else if(it.type === 'product'){
+          productGross += lineNet;
+        }
       });
       if(s.tipMethod === 'digital') digitalTips += (Number(s.tip) || 0);
     });
@@ -2583,14 +2795,29 @@ function calculatePayrollForRange(fromDate, toDate){
     let basePay = 0;
     if(emp.payScheme === 'fixed_salary' || emp.payScheme === 'base_plus_commission'){
       basePay = daysWorked * baseDaily;
-      if(cfg.absencePolicy === 'deduct_base_day' && unjustified > 0){
-        // Days not worked already excluded; if fixed weekly base wanted, daily model handles absences cleanly
-      }
     }
 
+    const empRates = Object.assign(
+      {corte_barba:0, wolf:0, stile:0, master:0, adicional:0},
+      cfg.defaultFixedRates || {},
+      emp.fixedRates || {}
+    );
     const svcPct = Number(emp.serviceCommissionPct) || 0;
     const prdPct = Number(emp.productCommissionPct) || 0;
-    const serviceComm = (emp.payScheme === 'chair_rent') ? 0 : (serviceGross * (svcPct / 100));
+
+    let serviceComm = 0;
+    if(emp.payScheme === 'fixed_per_service'){
+      // Exact single-pass sum per service category (zero double-counting)
+      serviceComm =
+        (rateCounts.corte_barba * (Number(empRates.corte_barba) || 0)) +
+        (rateCounts.wolf * (Number(empRates.wolf) || 0)) +
+        (rateCounts.stile * (Number(empRates.stile) || 0)) +
+        (rateCounts.master * (Number(empRates.master) || 0)) +
+        (rateCounts.adicional * (Number(empRates.adicional) || 0));
+    } else if(emp.payScheme !== 'chair_rent'){
+      serviceComm = serviceGross * (svcPct / 100);
+    }
+
     const productComm = productGross * (prdPct / 100);
     const chairRentDed = (emp.payScheme === 'chair_rent') ? (Number(emp.chairRentWeekly) || 0) : 0;
 
@@ -2601,7 +2828,6 @@ function calculatePayrollForRange(fromDate, toDate){
     const empAdv = advances.filter(v => v.employeeId === emp.employeeId);
     const advancesTotal = empAdv.reduce((sum, v) => sum + (Number(v.amount) || 0), 0);
 
-    // If chair_rent, barber keeps their own service revenue minus rent (or net settled); display clearly:
     const grossEarnings = (emp.payScheme === 'chair_rent')
       ? (serviceGross + productComm + bonus + tipsOwed)
       : (basePay + serviceComm + productComm + bonus + tipsOwed);
@@ -2613,6 +2839,7 @@ function calculatePayrollForRange(fromDate, toDate){
       role: emp.role,
       payScheme: emp.payScheme,
       daysWorked, lates, unjustified, justified,
+      rateCounts, empRates,
       serviceGross, productGross,
       basePay, serviceComm, productComm, bonus, tipsOwed, chairRentDed, advancesTotal,
       netPay
@@ -2658,7 +2885,7 @@ function renderPayroll(){
                 '<td><b>' + esc(r.fullName) + '</b><br><span style="font-size:11px;color:var(--muted);">' + esc(r.employeeId) + ' · ' + esc(schemeLabel(r.payScheme)) + '</span></td>' +
                 '<td>' + r.daysWorked + 'd / <span style="color:' + (r.lates?'var(--warn)':'var(--muted)') + ';">' + r.lates + 'r</span> / <span style="color:' + (r.unjustified?'var(--err)':'var(--muted)') + ';">' + r.unjustified + 'f</span></td>' +
                 '<td>' + money(r.basePay) + '</td>' +
-                '<td>' + money(r.serviceComm) + '<br><span style="font-size:10px;color:var(--muted);">Vta: ' + money(r.serviceGross) + '</span></td>' +
+                '<td>' + money(r.serviceComm) + '<br><span style="font-size:10px;color:var(--muted);">' + (r.payScheme === 'fixed_per_service' ? ('C/B:' + r.rateCounts.corte_barba + ' W:' + r.rateCounts.wolf + ' S:' + r.rateCounts.stile + ' M:' + r.rateCounts.master + ' A:' + r.rateCounts.adicional) : ('Vta: ' + money(r.serviceGross))) + '</span></td>' +
                 '<td>' + money(r.productComm) + '</td>' +
                 '<td>' + money(r.bonus + r.tipsOwed) + '</td>' +
                 '<td style="color:var(--err);">-' + money(r.advancesTotal + r.chairRentDed) + '</td>' +
@@ -2736,7 +2963,7 @@ function payrollSetRange(f, t){
   renderPayroll();
 }
 function schemeLabel(s){
-  return {commission:'Comisión %',base_plus_commission:'Base + Comisión',chair_rent:'Renta de Silla',fixed_salary:'Sueldo Fijo'}[s] || s;
+  return {fixed_per_service:'Tarifa Fija / Serv.',commission:'Comisión %',base_plus_commission:'Base + Comisión',chair_rent:'Renta de Silla',fixed_salary:'Sueldo Fijo'}[s] || s;
 }
 function absenceLabel(t){
   return {unjustified:'Falta Injustificada',justified:'Falta Justificada',permit:'Permiso',rest:'Descanso'}[t] || t;
@@ -2886,7 +3113,7 @@ function printPayrollSlip(empId){
     '<div class="p-row"><span>Días / Ret / Faltas:</span><span>' + r.daysWorked + ' / ' + r.lates + ' / ' + r.unjustified + '</span></div>' +
     '<div class="p-line"></div>' +
     '<div class="p-row"><span>Sueldo Base:</span><span>' + money(r.basePay) + '</span></div>' +
-    '<div class="p-row"><span>Comisión Servicios:</span><span>' + money(r.serviceComm) + '</span></div>' +
+    (r.payScheme === 'fixed_per_service' ? ('<div class="p-row"><span>Corte/Barba (' + r.rateCounts.corte_barba + 'x' + money(r.empRates.corte_barba) + '):</span><span>' + money(r.rateCounts.corte_barba * r.empRates.corte_barba) + '</span></div>' +'<div class="p-row"><span>Wolf (' + r.rateCounts.wolf + 'x' + money(r.empRates.wolf) + '):</span><span>' + money(r.rateCounts.wolf * r.empRates.wolf) + '</span></div>' +'<div class="p-row"><span>Stile (' + r.rateCounts.stile + 'x' + money(r.empRates.stile) + '):</span><span>' + money(r.rateCounts.stile * r.empRates.stile) + '</span></div>' +'<div class="p-row"><span>Master (' + r.rateCounts.master + 'x' + money(r.empRates.master) + '):</span><span>' + money(r.rateCounts.master * r.empRates.master) + '</span></div>' +'<div class="p-row"><span>Adicional (' + r.rateCounts.adicional + 'x' + money(r.empRates.adicional) + '):</span><span>' + money(r.rateCounts.adicional * r.empRates.adicional) + '</span></div>') : '<div class="p-row"><span>Comisión Servicios:</span><span>' + money(r.serviceComm) + '</span></div>') +
     '<div class="p-row"><span>Comisión Productos:</span><span>' + money(r.productComm) + '</span></div>' +
     '<div class="p-row"><span>Bono Puntualidad:</span><span>' + money(r.bonus) + '</span></div>' +
     '<div class="p-row"><span>Propinas Digitales:</span><span>' + money(r.tipsOwed) + '</span></div>' +
@@ -2955,7 +3182,7 @@ function renderAdmin(){
                 '<td><b>' + esc(e.fullName) + '</b><br><span style="font-size:11px;color:var(--muted);">' + esc(e.role) + '</span></td>' +
                 '<td>' + (e.chairNumber ? '#' + e.chairNumber : '—') + '</td>' +
                 '<td>' + esc(schemeLabel(e.payScheme)) + '</td>' +
-                '<td style="font-size:12px;">Base: ' + money(e.baseSalaryDaily) + '/d<br>Serv: ' + (e.serviceCommissionPct||0) + '% · Prod: ' + (e.productCommissionPct||0) + '%' + (e.chairRentWeekly ? '<br>Renta: ' + money(e.chairRentWeekly) + '/sem' : '') + '</td>' +
+                '<td style="font-size:12px;">' + (e.payScheme === 'fixed_per_service' ? ('C/B:$' + ((e.fixedRates&&e.fixedRates.corte_barba)||0) + ' W:$' + ((e.fixedRates&&e.fixedRates.wolf)||0) + ' S:$' + ((e.fixedRates&&e.fixedRates.stile)||0) + ' M:$' + ((e.fixedRates&&e.fixedRates.master)||0) + ' A:$' + ((e.fixedRates&&e.fixedRates.adicional)||0)) : ('Base: ' + money(e.baseSalaryDaily) + '/d<br>Serv: ' + (e.serviceCommissionPct||0) + '% · Prod: ' + (e.productCommissionPct||0) + '%' + (e.chairRentWeekly ? '<br>Renta: ' + money(e.chairRentWeekly) + '/sem' : ''))) + '</td>' +
                 '<td><span class="pill ' + (e.active ? 'ok' : 'err') + '">' + (e.active ? 'Activo' : 'Baja') + '</span></td>' +
                 '<td style="white-space:nowrap;">' +
                   '<button class="btn btn-sm btn-ghost" onclick="openEmployeeModal(\'' + esc(e.employeeId) + '\')">Editar</button> ' +
@@ -3020,7 +3247,7 @@ function renderAdmin(){
           '<div><label>Bono Puntualidad Semanal ($)</label><input type="number" min="0" id="rcBonus" value="' + Number(c.punctualityBonusWeekly||0) + '"></div>' +
           '<div><label>Pierde Bono con # Retardos</label><input type="number" min="1" id="rcLateMax" value="' + Number(c.loseBonusOnLateCount||1) + '"></div>' +
           '<div><label>Esquema por Defecto</label><select id="rcScheme">' +
-            [['commission','Comisión %'],['base_plus_commission','Base + Comisión'],['chair_rent','Renta de Silla'],['fixed_salary','Sueldo Fijo']].map(o =>
+            [['fixed_per_service','Tarifa Fija por Servicio ($)'],['commission','Comisión %'],['base_plus_commission','Base + Comisión'],['chair_rent','Renta de Silla'],['fixed_salary','Sueldo Fijo']].map(o =>
               '<option value="' + o[0] + '"' + (c.defaultScheme === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'
             ).join('') +
           '</select></div>' +
@@ -3113,26 +3340,37 @@ function openEmployeeModal(editEmpId){
   const e = editEmpId ? state.hr.employees.find(x => x.employeeId === editEmpId) : null;
   const cfg = state.payrollConfig;
   const workDays = e ? (e.workDays || []) : ['mon','tue','wed','thu','fri','sat'];
+  const fr = Object.assign({corte_barba:0,wolf:0,stile:0,master:0,adicional:0}, cfg.defaultFixedRates || {}, (e && e.fixedRates) || {});
   openModal({
     wide: true,
     title: e ? ('Editar Colaborador · ' + e.employeeId) : ('Alta de Colaborador · ' + nextEmployeePreview()),
     bodyHtml:
       '<div class="grid grid-2">' +
-        '<div><label>Nombre Completo</label><input id="empName" value="' + esc(e ? e.fullName : '') + '" placeholder="Ej. Juan Pérez"></div>' +
+        '<div><label>Nombre Completo</label><input id="empName" value="' + esc(e ? e.fullName : '') + '" placeholder="Ej. Barbero 3"></div>' +
         '<div><label>Rol</label><select id="empRole">' +
           [['barbero','Barbero'],['recepcion','Recepción'],['encargado','Encargado'],['master','Gerente / Master']].map(r =>
             '<option value="' + r[0] + '"' + ((e ? e.role : 'barbero') === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'
           ).join('') +
         '</select></div>' +
-        '<div><label>Número de Sillón (opcional)</label><input type="number" min="0" id="empChair" value="' + Number(e ? (e.chairNumber||0) : 0) + '"></div>' +
-        '<div><label>NIP Personal Checador (4–6 dígitos)' + (e ? ' · dejar vacío para conservar' : '') + '</label><input type="password" inputmode="numeric" maxlength="6" id="empPin" placeholder="' + (e ? 'Sin cambios' : 'Ej. 1234') + '"></div>' +
+        '<div><label>Número de Sillón (1 a ' + Math.max(4, Number(state.branch.chairsCount)||4) + ')</label><input type="number" min="0" max="12" id="empChair" value="' + Number(e ? (e.chairNumber||0) : 0) + '"></div>' +
+        '<div><label>NIP Personal Checador (4–6 dígitos)' + (e ? ' · dejar vacío para conservar' : '') + '</label><input type="password" inputmode="numeric" maxlength="6" id="empPin" placeholder="' + (e ? 'Sin cambios' : 'Ej. 1003') + '"></div>' +
         '<div><label>Esquema de Pago</label><select id="empScheme">' +
-          [['commission','Comisión %'],['base_plus_commission','Sueldo Base + Comisión'],['chair_rent','Renta de Silla'],['fixed_salary','Sueldo Fijo']].map(o =>
+          [['fixed_per_service','Tarifa Fija por Servicio ($)'],['commission','Comisión %'],['base_plus_commission','Sueldo Base + Comisión'],['chair_rent','Renta de Silla'],['fixed_salary','Sueldo Fijo']].map(o =>
             '<option value="' + o[0] + '"' + ((e ? e.payScheme : cfg.defaultScheme) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'
           ).join('') +
         '</select></div>' +
-        '<div><label>Sueldo Base Diario ($ MXN)</label><input type="number" min="0" step="1" id="empBase" value="' + Number(e ? e.baseSalaryDaily : 0) + '"></div>' +
-        '<div><label>% Comisión Servicios</label><input type="number" min="0" max="100" step="0.5" id="empSvcPct" value="' + Number(e ? e.serviceCommissionPct : (cfg.defaultServiceCommissionPct||0)) + '"></div>' +
+        '<div><label>Sueldo Base Diario ($ MXN)</label><input type="number" min="0" step="0.01" id="empBase" value="' + Number(e ? e.baseSalaryDaily : 0) + '"></div>' +
+        '<div style="grid-column:1/-1;padding:10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);">' +
+          '<div style="font-size:12px;font-weight:800;color:var(--gold);margin-bottom:8px;">Tarifas Fijas por Servicio ($ MXN · si usa Tarifa Fija)</div>' +
+          '<div class="grid grid-3">' +
+            '<div><label>Corte / Barba ($)</label><input type="number" min="0" step="1" id="empRateCB" value="' + Number(fr.corte_barba||0) + '"></div>' +
+            '<div><label>Wolf Pack ($)</label><input type="number" min="0" step="1" id="empRateWolf" value="' + Number(fr.wolf||0) + '"></div>' +
+            '<div><label>Stile Pack ($)</label><input type="number" min="0" step="1" id="empRateStile" value="' + Number(fr.stile||0) + '"></div>' +
+            '<div><label>Master Pack ($)</label><input type="number" min="0" step="1" id="empRateMaster" value="' + Number(fr.master||0) + '"></div>' +
+            '<div><label>Adicional ($)</label><input type="number" min="0" step="1" id="empRateAdic" value="' + Number(fr.adicional||0) + '"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div><label>% Comisión Servicios (si usa %)</label><input type="number" min="0" max="100" step="0.5" id="empSvcPct" value="' + Number(e ? e.serviceCommissionPct : (cfg.defaultServiceCommissionPct||0)) + '"></div>' +
         '<div><label>% Comisión Productos Reventa</label><input type="number" min="0" max="100" step="0.5" id="empPrdPct" value="' + Number(e ? e.productCommissionPct : (cfg.defaultProductCommissionPct||0)) + '"></div>' +
         '<div><label>Renta Semanal de Silla ($ si aplica)</label><input type="number" min="0" step="1" id="empRent" value="' + Number(e ? e.chairRentWeekly : (cfg.defaultChairRentWeekly||0)) + '"></div>' +
         '<div><label>Hora Entrada Personalizada (opcional)</label><input type="time" id="empStart" value="' + esc(e ? (e.customStartTime||'') : '') + '"></div>' +
@@ -3162,6 +3400,13 @@ function saveEmployee(editEmpId){
     role: document.getElementById('empRole').value,
     chairNumber: Number(document.getElementById('empChair').value) || 0,
     payScheme: document.getElementById('empScheme').value,
+    fixedRates: {
+      corte_barba: Math.max(0, Number(document.getElementById('empRateCB').value) || 0),
+      wolf: Math.max(0, Number(document.getElementById('empRateWolf').value) || 0),
+      stile: Math.max(0, Number(document.getElementById('empRateStile').value) || 0),
+      master: Math.max(0, Number(document.getElementById('empRateMaster').value) || 0),
+      adicional: Math.max(0, Number(document.getElementById('empRateAdic').value) || 0)
+    },
     baseSalaryDaily: Math.max(0, Number(document.getElementById('empBase').value) || 0),
     serviceCommissionPct: Math.max(0, Math.min(100, Number(document.getElementById('empSvcPct').value) || 0)),
     productCommissionPct: Math.max(0, Math.min(100, Number(document.getElementById('empPrdPct').value) || 0)),
@@ -3215,7 +3460,12 @@ function openServiceModal(editId){
         '</select></div>' +
         '<div><label>Precio ($ MXN)</label><input type="number" min="0" step="1" id="svPrice" value="' + Number(s ? s.price : 0) + '"></div>' +
         '<div><label>Duración (minutos)</label><input type="number" min="5" step="5" id="svDur" value="' + Number(s ? s.durationMin : 30) + '"></div>' +
-        '<div style="display:flex;align-items:flex-end;"><label class="chk-pill"><input type="checkbox" id="svComm"' + (!s || s.commissionEligible!==false ? ' checked' : '') + '> Genera comisión</label></div>' +
+        '<div><label>Tarifa Nómina Ligada</label><select id="svRateKey">' +
+          '<option value="">— Porcentaje / Ninguna —</option>' +
+          RATE_KEYS.map(rk => '<option value="' + rk.key + '"' + (s && s.rateKey === rk.key ? ' selected' : '') + '>' + rk.label + '</option>').join('') +
+        '</select></div>' +
+        '<div style="grid-column:1/-1;"><label>Incluye / Descripción</label><input id="svIncludes" value="' + esc(s ? (s.includes || '') : '') + '" placeholder="Ej. Ritual, masaje, bebida de cortesía"></div>' +
+        '<div style="display:flex;align-items:flex-end;"><label class="chk-pill"><input type="checkbox" id="svComm"' + (!s || s.commissionEligible!==false ? ' checked' : '') + '> Genera pago / comisión</label></div>' +
       '</div>',
     footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveService(\'' + esc(editId || '') + '\')">Guardar Servicio</button>'
   });
@@ -3228,6 +3478,8 @@ function saveService(editId){
     category: document.getElementById('svCat').value,
     price: Math.max(0, Number(document.getElementById('svPrice').value) || 0),
     durationMin: Math.max(5, Number(document.getElementById('svDur').value) || 30),
+    rateKey: document.getElementById('svRateKey').value,
+    includes: document.getElementById('svIncludes').value.trim(),
     commissionEligible: document.getElementById('svComm').checked,
     active: true
   };
@@ -3496,7 +3748,8 @@ function bootstrap(){
 Object.assign(window, {
   switchTab, lockMasterNow, exportBackupJson, closeModal,
   handleSetupFile, showManualSetupForm, backToSetupStep1, continueManualBranch, finishFirstTimeSetup,
-  posSelectBarber, posSetType, posSetCat, posSetSearch, posSelectClient, posAddItem, posChangeQty,
+  posSelectBarber, posSetType, posSetCat, posSetSearch, posSelectClient, posAddItem, posChangeQty, posSetDrink,
+  openStartChairModal, startChairSession, finishChairToPOS, cancelChairSession,
   posClearCartConfirm, posApplyDiscountFlow, savePosDiscount, posTipModal, savePosTip,
   openCheckoutModal, updateCheckoutMethod, setPayCash, recalcCheckoutChange, recalcMixed, finalizeSale,
   voidSaleFlow, executeVoidSale, printSaleTicket, whatsappSaleReceipt, copyWaPreview,
