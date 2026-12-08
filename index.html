@@ -1,0 +1,3521 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Barber POS + RH · Motor Limpio v1.0.0</title>
+<style>
+:root{
+  --bg:#0d0e11;
+  --surface:#15181e;
+  --surface-2:#1d212a;
+  --surface-3:#252b36;
+  --border:#2c3340;
+  --text:#f3f4f6;
+  --muted:#9ca3af;
+  --gold:#d4a24c;
+  --gold-dim:#9f752e;
+  --gold-bg:rgba(212,162,76,.13);
+  --ok:#22c55e;
+  --ok-bg:rgba(34,197,94,.13);
+  --warn:#f59e0b;
+  --warn-bg:rgba(245,158,11,.14);
+  --err:#ef4444;
+  --err-bg:rgba(239,68,68,.14);
+  --info:#38bdf8;
+  --radius:12px;
+  --radius-sm:8px;
+  --shadow:0 8px 24px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.4;min-height:100vh;}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:var(--text);}
+button{cursor:pointer;border:none;border-radius:var(--radius-sm);transition:transform .08s ease,opacity .15s ease,background .15s ease;}
+button:active{transform:scale(.98);}
+button:disabled{opacity:.45;cursor:not-allowed;}
+input,select,textarea{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;width:100%;outline:none;}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 2px rgba(212,162,76,.18);}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px;}
+
+/* Layout */
+.topbar{position:sticky;top:0;z-index:40;background:rgba(13,14,17,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;}
+.brand-logo{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,var(--gold),#8a5d1c);color:#0d0e11;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;letter-spacing:-.5px;}
+.brand-info{min-width:0;}
+.brand-title{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.brand-sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--border);background:var(--surface-2);}
+.pill.ok{color:var(--ok);border-color:rgba(34,197,94,.4);background:var(--ok-bg);}
+.pill.warn{color:var(--warn);border-color:rgba(245,158,11,.4);background:var(--warn-bg);}
+.pill.err{color:var(--err);border-color:rgba(239,68,68,.4);background:var(--err-bg);}
+.pill.gold{color:var(--gold);border-color:rgba(212,162,76,.45);background:var(--gold-bg);}
+
+.nav{background:var(--surface);border-bottom:1px solid var(--border);padding:8px 12px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;}
+.nav::-webkit-scrollbar{display:none;}
+.nav-btn{padding:10px 14px;background:transparent;color:var(--muted);font-weight:700;font-size:13px;white-space:nowrap;border:1px solid transparent;border-radius:var(--radius-sm);min-height:42px;display:inline-flex;align-items:center;gap:6px;}
+.nav-btn:hover{color:var(--text);background:var(--surface-2);}
+.nav-btn.active{background:var(--gold-bg);color:var(--gold);border-color:rgba(212,162,76,.45);}
+.nav-btn.master-tab{border-style:dashed;border-color:rgba(212,162,76,.28);}
+.nav-btn.master-tab.active{border-style:solid;background:linear-gradient(135deg,rgba(212,162,76,.22),rgba(159,117,46,.12));}
+.nav-sep{width:1px;background:var(--border);margin:4px 4px;flex-shrink:0;}
+
+.main{max-width:1380px;margin:0 auto;padding:14px;}
+.panel{display:none;}
+.panel.active{display:block;}
+
+/* Cards & Grids */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:14px;}
+.card-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
+.card-title{font-size:15px;font-weight:800;margin:0;display:flex;align-items:center;gap:8px;}
+.grid{display:grid;gap:12px;}
+.grid-2{grid-template-columns:repeat(2,minmax(0,1fr));}
+.grid-3{grid-template-columns:repeat(3,minmax(0,1fr));}
+.grid-4{grid-template-columns:repeat(4,minmax(0,1fr));}
+.pos-layout{display:grid;grid-template-columns:1.55fr 1fr;gap:14px;align-items:start;}
+
+@media (max-width:960px){
+  .pos-layout{grid-template-columns:1fr;}
+  .grid-4{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .grid-3{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:600px){
+  .grid-2,.grid-3,.grid-4{grid-template-columns:1fr;}
+  .main{padding:10px;}
+}
+
+/* Buttons */
+.btn{padding:10px 14px;font-weight:700;font-size:13px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--surface-3);color:var(--text);border:1px solid var(--border);}
+.btn:hover{filter:brightness(1.1);}
+.btn-gold{background:linear-gradient(135deg,var(--gold),#b4812b);color:#0d0e11;border-color:transparent;}
+.btn-ok{background:var(--ok);color:#06210f;border-color:transparent;}
+.btn-warn{background:var(--warn);color:#1f1302;border-color:transparent;}
+.btn-err{background:var(--err);color:#fff;border-color:transparent;}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted);}
+.btn-ghost:hover{color:var(--text);border-color:var(--gold-dim);}
+.btn-sm{padding:6px 10px;min-height:34px;font-size:12px;}
+.btn-block{width:100%;}
+
+/* POS Catalog Tiles */
+.barber-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;}
+.barber-chip{padding:10px 14px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);color:var(--text);font-weight:700;font-size:13px;white-space:nowrap;min-height:44px;}
+.barber-chip.selected{background:var(--gold-bg);border-color:var(--gold);color:var(--gold);}
+.cat-strip{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;}
+.cat-pill{padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;background:var(--surface-2);color:var(--muted);border:1px solid var(--border);min-height:34px;}
+.cat-pill.active{background:var(--gold);color:#0d0e11;border-color:var(--gold);}
+
+.item-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px;}
+.item-tile{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;min-height:96px;position:relative;}
+.item-tile:hover{border-color:var(--gold);}
+.item-tile.out{opacity:.45;cursor:not-allowed;}
+.item-name{font-weight:700;font-size:13px;color:var(--text);margin-bottom:4px;}
+.item-meta{font-size:11px;color:var(--muted);}
+.item-price{font-weight:900;font-size:16px;color:var(--gold);margin-top:8px;}
+.stock-tag{position:absolute;top:8px;right:8px;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--surface-3);color:var(--muted);}
+.stock-tag.low{background:var(--warn-bg);color:var(--warn);}
+.stock-tag.zero{background:var(--err-bg);color:var(--err);}
+
+/* Cart */
+.cart-list{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;margin:10px 0;}
+.cart-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;}
+.cart-qty{display:inline-flex;align-items:center;gap:6px;}
+.qty-btn{width:30px;height:30px;border-radius:6px;background:var(--surface-3);color:var(--text);font-weight:900;display:inline-flex;align-items:center;justify-content:center;}
+.totals-box{border-top:1px solid var(--border);padding-top:10px;margin-top:10px;}
+.tot-line{display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px;color:var(--muted);}
+.tot-line.grand{font-size:19px;font-weight:900;color:var(--gold);margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);}
+
+/* Tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-sm);}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th,td{padding:10px 10px;text-align:left;border-bottom:1px solid var(--border);vertical-align:middle;}
+th{background:var(--surface-2);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4px;font-weight:700;white-space:nowrap;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(255,255,255,.02);}
+
+/* KPIs */
+.kpi{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;}
+.kpi-label{font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:.4px;}
+.kpi-val{font-size:21px;font-weight:900;margin-top:4px;color:var(--text);}
+.kpi-val.gold{color:var(--gold);}
+.kpi-val.ok{color:var(--ok);}
+.kpi-val.err{color:var(--err);}
+
+/* Subtabs */
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:10px;}
+.subtab{padding:8px 12px;border-radius:8px;background:var(--surface-2);color:var(--muted);font-weight:700;font-size:12px;border:1px solid var(--border);min-height:38px;}
+.subtab.active{background:var(--gold);color:#0d0e11;border-color:var(--gold);}
+
+/* Keypad (PIN & Checador) */
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:280px;margin:12px auto;}
+.key-btn{height:52px;font-size:20px;font-weight:800;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--text);}
+.key-btn:hover{border-color:var(--gold);}
+.pin-dots{display:flex;justify-content:center;gap:10px;margin:10px 0 14px;min-height:20px;}
+.pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--gold-dim);background:transparent;}
+.pin-dot.filled{background:var(--gold);border-color:var(--gold);}
+
+/* Banners & Empty States */
+.notice{padding:12px 14px;border-radius:var(--radius-sm);font-size:13px;border:1px solid var(--border);background:var(--surface-2);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.notice.warn{border-color:rgba(245,158,11,.45);background:var(--warn-bg);color:#fde68a;}
+.notice.ok{border-color:rgba(34,197,94,.45);background:var(--ok-bg);color:#bbf7d0;}
+.notice.err{border-color:rgba(239,68,68,.45);background:var(--err-bg);color:#fecaca;}
+.empty{text-align:center;padding:28px 16px;color:var(--muted);font-size:13px;}
+
+/* Modals & Overlays */
+.overlay{position:fixed;inset:0;z-index:80;background:rgba(5,6,8,.84);backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:14px;overflow-y:auto;}
+.overlay.show{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;width:100%;max-width:520px;max-height:92vh;display:flex;flex-direction:column;box-shadow:var(--shadow);}
+.modal.wide{max-width:740px;}
+.modal-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.modal-title{font-weight:800;font-size:16px;margin:0;}
+.modal-body{padding:16px;overflow-y:auto;}
+.modal-foot{padding:12px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+
+/* Setup Wizard Overlay */
+.setup-overlay{position:fixed;inset:0;z-index:100;background:var(--bg);display:none;align-items:center;justify-content:center;padding:16px;overflow-y:auto;}
+.setup-overlay.show{display:flex;}
+.setup-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;max-width:640px;width:100%;padding:22px;box-shadow:var(--shadow);}
+.dropzone{border:2px dashed var(--gold-dim);border-radius:12px;padding:22px;text-align:center;background:var(--gold-bg);cursor:pointer;transition:border-color .15s;}
+.dropzone:hover,.dropzone.drag{border-color:var(--gold);background:rgba(212,162,76,.2);}
+
+/* Toasts */
+.toast-box{position:fixed;bottom:16px;right:16px;z-index:120;display:flex;flex-direction:column;gap:8px;max-width:340px;pointer-events:none;}
+.toast{pointer-events:auto;background:var(--surface-2);border:1px solid var(--border);border-left:4px solid var(--gold);padding:11px 14px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:var(--shadow);animation:fadeIn .18s ease;}
+.toast.ok{border-left-color:var(--ok);}
+.toast.err{border-left-color:var(--err);}
+.toast.warn{border-left-color:var(--warn);}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+
+/* Checkboxes inline */
+.chk-group{display:flex;gap:8px;flex-wrap:wrap;}
+.chk-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;font-weight:700;cursor:pointer;text-transform:none;color:var(--text);margin:0;}
+.chk-pill input{width:auto;margin:0;}
+
+/* Locked Firewall Screen */
+.lock-screen{text-align:center;padding:42px 20px;max-width:420px;margin:20px auto;background:var(--surface);border:1px solid var(--border);border-radius:14px;}
+
+/* Print 80mm Ticket */
+#printArea{display:none;}
+@media print{
+  @page{margin:2mm;size:80mm auto;}
+  body *{visibility:hidden !important;}
+  #printArea,#printArea *{visibility:visible !important;}
+  #printArea{display:block !important;position:absolute;left:0;top:0;width:74mm;background:#fff;color:#000;font-family:"Courier New",Courier,monospace;font-size:11px;line-height:1.3;padding:2mm;}
+  #printArea h2,#printArea h3{margin:2px 0;text-align:center;font-size:13px;}
+  #printArea .p-center{text-align:center;}
+  #printArea .p-line{border-top:1px dashed #000;margin:5px 0;}
+  #printArea .p-row{display:flex;justify-content:space-between;gap:6px;}
+  #printArea .p-bold{font-weight:bold;}
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<header class="topbar" id="appHeader">
+  <div class="brand">
+    <div class="brand-logo">MN</div>
+    <div class="brand-info">
+      <div class="brand-title" id="hdrBranchName">POS + RH Barbería</div>
+      <div class="brand-sub" id="hdrBranchMeta">Sin semilla cargada · Modo Offline $0</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span class="pill warn" id="hdrCashStatus">CAJA CERRADA</span>
+    <span class="pill gold" id="hdrMasterTimer" style="display:none;">MASTER: 60s</span>
+    <button class="btn btn-sm btn-ghost" id="btnQuickLock" style="display:none;" onclick="lockMasterNow()">Bloquear Master</button>
+    <button class="btn btn-sm btn-ghost" onclick="exportBackupJson()">Respaldo .json</button>
+  </div>
+</header>
+
+<!-- NAVIGATION (2 LAYERS) -->
+<nav class="nav" id="mainNav">
+  <button class="nav-btn active" data-tab="pos" onclick="switchTab('pos')">POS Mostrador</button>
+  <button class="nav-btn" data-tab="agenda" onclick="switchTab('agenda')">Agenda &amp; Walk-In</button>
+  <button class="nav-btn" data-tab="clock" onclick="switchTab('clock')">Checador</button>
+  <button class="nav-btn" data-tab="cash" onclick="switchTab('cash')">Caja &amp; Corte</button>
+  <button class="nav-btn" data-tab="inventory" onclick="switchTab('inventory')">Inventario</button>
+  <div class="nav-sep"></div>
+  <button class="nav-btn master-tab" data-tab="payroll" onclick="switchTab('payroll')">Nómina &amp; Faltas (Master)</button>
+  <button class="nav-btn master-tab" data-tab="admin" onclick="switchTab('admin')">Admin Sucursal (Master)</button>
+</nav>
+
+<!-- MAIN CONTENT -->
+<main class="main" id="appMain">
+  <!-- CAPA 1: POS -->
+  <section class="panel active" id="panel-pos"></section>
+  <!-- CAPA 1: AGENDA + WALK-IN + CLIENTES -->
+  <section class="panel" id="panel-agenda"></section>
+  <!-- CAPA 1: CHECADOR OPERATIVO (SIN DATOS SALARIALES) -->
+  <section class="panel" id="panel-clock"></section>
+  <!-- CAPA 1: CAJA & CORTE CIEGO -->
+  <section class="panel" id="panel-cash"></section>
+  <!-- CAPA 1: INVENTARIO SEPARADO -->
+  <section class="panel" id="panel-inventory"></section>
+  <!-- CAPA 2: NÓMINA MASTER (DOM VACÍO CUANDO ESTÁ BLOQUEADO) -->
+  <section class="panel" id="panel-payroll"></section>
+  <!-- CAPA 2: ADMIN MASTER (DOM VACÍO CUANDO ESTÁ BLOQUEADO) -->
+  <section class="panel" id="panel-admin"></section>
+</main>
+
+<!-- FIRST-TIME SETUP / SEED LOADER OVERLAY -->
+<div class="setup-overlay" id="setupOverlay">
+  <div class="setup-card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+      <div class="brand-logo" style="width:44px;height:44px;font-size:18px;">MN</div>
+      <div>
+        <h2 style="margin:0;font-size:19px;">Arranque de Sucursal · POS + RH Offline</h2>
+        <div style="font-size:12px;color:var(--muted);">Motor limpio v1.0.0 · 0 datos sensibles en código · SHA-256 local en file://</div>
+      </div>
+    </div>
+
+    <div id="setupStep1">
+      <div class="dropzone" id="seedDropzone" onclick="document.getElementById('seedFileInput').click()">
+        <div style="font-weight:800;font-size:15px;color:var(--gold);margin-bottom:4px;">1. Cargar Semilla Privada o Respaldo (.json)</div>
+        <div style="font-size:12px;color:var(--muted);">Selecciona tu archivo <b>semilla_SUCURSAL.json</b> de la Entrega A (restauración &lt; 10 s)</div>
+        <input type="file" id="seedFileInput" accept=".json,application/json" style="display:none;" onchange="handleSetupFile(this.files[0])">
+      </div>
+      <div style="text-align:center;margin:12px 0;font-size:12px;color:var(--muted);">— o si prefieres capturar la sede desde cero —</div>
+      <button class="btn btn-ghost btn-block" onclick="showManualSetupForm()">Iniciar Sede Nueva Manualmente</button>
+    </div>
+
+    <div id="setupManualForm" style="display:none;margin-top:12px;">
+      <div class="grid grid-2">
+        <div>
+          <label>Código de Sucursal (branchId)</label>
+          <input id="manBranchId" placeholder="Ej. SUC-01">
+        </div>
+        <div>
+          <label>Prefijo # Empleado</label>
+          <input id="manPrefix" placeholder="Ej. SUC-01-">
+        </div>
+        <div style="grid-column:1/-1;">
+          <label>Nombre de Sucursal</label>
+          <input id="manBranchName" placeholder="Ej. Barbería Sucursal 1">
+        </div>
+        <div style="grid-column:1/-1;">
+          <label>Dirección Exacta (para citas WhatsApp y Tickets)</label>
+          <input id="manBranchAddr" placeholder="Ej. Av. Principal Local 1">
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button class="btn btn-ghost" onclick="backToSetupStep1()">Volver</button>
+        <button class="btn btn-gold" style="flex:1;" onclick="continueManualBranch()">Continuar a PIN Master</button>
+      </div>
+    </div>
+
+    <div id="setupStep2" style="display:none;margin-top:14px;">
+      <div class="notice ok" id="setupLoadedInfo"></div>
+      <div class="grid grid-2">
+        <div>
+          <label>Crear PIN Master (4 a 8 dígitos)</label>
+          <input type="password" inputmode="numeric" maxlength="8" id="setupPin1" placeholder="Ej. 4829">
+        </div>
+        <div>
+          <label>Confirmar PIN Master</label>
+          <input type="password" inputmode="numeric" maxlength="8" id="setupPin2" placeholder="Repite el PIN">
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-top:8px;">
+        El PIN se cifra al instante con <b>SHA-256 offline</b>. Nunca se guarda en texto plano.
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button class="btn btn-ghost" onclick="backToSetupStep1()">Cambiar Semilla</button>
+        <button class="btn btn-gold" style="flex:1;" onclick="finishFirstTimeSetup()">Activar Sucursal y Abrir Panel Admin</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOM MODAL (ZERO NATIVE ALERT/CONFIRM/PROMPT) -->
+<div class="overlay" id="modalOverlay">
+  <div class="modal" id="modalBox">
+    <div class="modal-head">
+      <h3 class="modal-title" id="modalTitle"></h3>
+      <button class="btn btn-sm btn-ghost" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-box" id="toastBox"></div>
+
+<!-- 80MM THERMAL PRINT CONTAINER -->
+<div id="printArea"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* =========================================================================
+   1. CONSTANTS & PURE VANILLA JS SHA-256 (100% OFFLINE IN file://)
+   ========================================================================= */
+const STORAGE_KEY = 'MN_BARBER_POS_V1';
+const DAY_KEYS = ['sun','mon','tue','wed','thu','fri','sat'];
+const DAY_LABELS = {mon:'Lunes',tue:'Martes',wed:'Miércoles',thu:'Jueves',fri:'Viernes',sat:'Sábado',sun:'Domingo'};
+const DENOMS = [1000,500,200,100,50,20,10,5,2,1,0.5];
+
+const SHA256_K = [
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+];
+
+function utf8Bytes(str){
+  const bytes = [];
+  for(let i = 0; i < str.length; i++){
+    let code = str.charCodeAt(i);
+    if(code >= 0xd800 && code <= 0xdbff && i + 1 < str.length){
+      const next = str.charCodeAt(i + 1);
+      if(next >= 0xdc00 && next <= 0xdfff){
+        code = ((code - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
+        i++;
+      }
+    }
+    if(code < 0x80){
+      bytes.push(code);
+    } else if(code < 0x800){
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if(code < 0x10000){
+      bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    } else {
+      bytes.push(
+        0xf0 | (code >> 18),
+        0x80 | ((code >> 12) & 0x3f),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f)
+      );
+    }
+  }
+  return bytes;
+}
+
+function sha256(message){
+  const b = utf8Bytes(String(message));
+  const bitLen = b.length * 8;
+  b.push(0x80);
+  while((b.length % 64) !== 56){ b.push(0); }
+  const high = Math.floor(bitLen / 0x100000000) >>> 0;
+  const low = bitLen >>> 0;
+  b.push((high >>> 24) & 0xff, (high >>> 16) & 0xff, (high >>> 8) & 0xff, high & 0xff);
+  b.push((low >>> 24) & 0xff, (low >>> 16) & 0xff, (low >>> 8) & 0xff, low & 0xff);
+
+  let h0=0x6a09e667, h1=0xbb67ae85, h2=0x3c6ef372, h3=0xa54ff53a;
+  let h4=0x510e527f, h5=0x9b05688c, h6=0x1f83d9ab, h7=0x5be0cd19;
+  const w = new Array(64);
+  const rotr = (x, n) => ((x >>> n) | (x << (32 - n))) >>> 0;
+
+  for(let off = 0; off < b.length; off += 64){
+    for(let i = 0; i < 16; i++){
+      const j = off + i * 4;
+      w[i] = (((b[j] << 24) | (b[j+1] << 16) | (b[j+2] << 8) | b[j+3]) >>> 0);
+    }
+    for(let i = 16; i < 64; i++){
+      const s0 = (rotr(w[i-15], 7) ^ rotr(w[i-15], 18) ^ (w[i-15] >>> 3)) >>> 0;
+      const s1 = (rotr(w[i-2], 17) ^ rotr(w[i-2], 19) ^ (w[i-2] >>> 10)) >>> 0;
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let a=h0, bb=h1, c=h2, d=h3, e=h4, f=h5, g=h6, h=h7;
+    for(let i = 0; i < 64; i++){
+      const S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+      const ch = ((e & f) ^ ((~e) & g)) >>> 0;
+      const t1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+      const maj = ((a & bb) ^ (a & c) ^ (bb & c)) >>> 0;
+      const t2 = (S0 + maj) >>> 0;
+      h=g; g=f; f=e; e=(d + t1) >>> 0; d=c; c=bb; bb=a; a=(t1 + t2) >>> 0;
+    }
+    h0=(h0+a)>>>0; h1=(h1+bb)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0;
+    h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
+  }
+  return [h0,h1,h2,h3,h4,h5,h6,h7].map(v => v.toString(16).padStart(8,'0')).join('');
+}
+
+/* =========================================================================
+   2. UTILITIES & SECURITY HELPERS
+   ========================================================================= */
+function jsArg(val){
+  return esc(String(val === undefined || val === null ? '' : val).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
+}
+function esc(val){
+  return String(val === undefined || val === null ? '' : val)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function money(n){
+  const v = Number(n) || 0;
+  return '$' + v.toFixed(2);
+}
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function nowTimeStr(){
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function nowIso(){ return new Date().toISOString(); }
+function uid(prefix){
+  return prefix + '-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
+}
+function getDayKey(dateStr){
+  const parts = String(dateStr).split('-').map(Number);
+  const d = new Date(parts[0], parts[1]-1, parts[2]);
+  return DAY_KEYS[d.getDay()];
+}
+function minutesOfDay(hhmm){
+  if(!hhmm || !hhmm.includes(':')) return null;
+  const p = hhmm.split(':').map(Number);
+  return p[0]*60 + p[1];
+}
+function getMondayOfWeek(dateStr){
+  const p = dateStr.split('-').map(Number);
+  const d = new Date(p[0], p[1]-1, p[2]);
+  const day = d.getDay();
+  const diff = (day === 0 ? -6 : 1 - day);
+  d.setDate(d.getDate() + diff);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function getSaturdayOfWeek(monStr){
+  const p = monStr.split('-').map(Number);
+  const d = new Date(p[0], p[1]-1, p[2] + 5);
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+/* =========================================================================
+   3. DEFAULT SCHEMA & ADDITIVE NORMALIZATION (COMPATIBLE WITH ENTREGA A)
+   ========================================================================= */
+function createBlankState(){
+  return {
+    meta: {
+      schemaVersion: '1.0.0',
+      appName: 'Barber POS + RH',
+      storageKey: STORAGE_KEY,
+      seedType: 'MANUAL_INIT',
+      generatedAt: nowIso()
+    },
+    branch: {
+      branchId: '',
+      name: '',
+      address: '',
+      phone: '',
+      whatsappConfirmationHeader: '',
+      employeePrefix: 'EMP-',
+      nextEmployeeSeq: 1,
+      nextTicketSeq: 1,
+      nextAppointmentSeq: 1,
+      chairsCount: 0,
+      schedule: {
+        mon:{open:'11:00',close:'20:30',closed:false},
+        tue:{open:'11:00',close:'20:30',closed:false},
+        wed:{open:'11:00',close:'20:30',closed:false},
+        thu:{open:'11:00',close:'20:30',closed:false},
+        fri:{open:'11:00',close:'20:30',closed:false},
+        sat:{open:'11:00',close:'18:30',closed:false},
+        sun:{open:'',close:'',closed:true}
+      }
+    },
+    security: {
+      hashAlgorithm: 'SHA-256-VANILLA-OFFLINE',
+      masterPinHash: null,
+      requiresFirstTimeSetup: true,
+      payrollAutoLockSeconds: 60,
+      requireMasterPinFor: ['discount','voidSale','priceOverride','cashOut','payrollView','adminSettings','manualCloseShift','registerAbsence','payrollAdvance']
+    },
+    payrollConfig: {
+      configuredByOwner: false,
+      currency: 'MXN',
+      ticketWidthMm: 80,
+      payCycle: 'weekly',
+      payDay: 'saturday',
+      defaultScheme: 'commission',
+      defaultServiceCommissionPct: 0,
+      defaultProductCommissionPct: 0,
+      defaultChairRentWeekly: 0,
+      lateToleranceMinutes: 10,
+      doublePunchBlockMinutes: 2,
+      punctualityBonusWeekly: 0,
+      loseBonusOnLateCount: 1,
+      absencePolicy: 'deduct_base_day',
+      digitalTipsPolicy: 'weekly_payroll',
+      appointmentDepositRequired: false,
+      defaultDepositAmount: 0
+    },
+    catalog: {
+      serviceCategories: ['Corte','Barba','Combo','Infantil','Tratamiento'],
+      productCategories: ['Pomadas y Ceras','Aceites y Bálsamos','Shampoo y Cuidado','Accesorios'],
+      supplyCategories: ['Navajas y Cuchillas','Higiene y Desinfección','Talco y Lociones','Consumibles de Sillón'],
+      services: [],
+      retailProducts: [],
+      cabinSupplies: []
+    },
+    hr: {
+      employees: [],
+      attendanceLogs: [],
+      absenceRecords: [],
+      payrollAdvances: [],
+      payrollRuns: []
+    },
+    operations: {
+      clients: [],
+      appointments: [],
+      walkInQueue: [],
+      sales: [],
+      cashSessions: [],
+      cashMovements: [],
+      draftCart: null,
+      auditLog: []
+    }
+  };
+}
+
+function normalizeState(raw){
+  const base = createBlankState();
+  if(!raw || typeof raw !== 'object') return base;
+  const out = {
+    meta: Object.assign({}, base.meta, raw.meta || {}),
+    branch: Object.assign({}, base.branch, raw.branch || {}),
+    security: Object.assign({}, base.security, raw.security || {}),
+    payrollConfig: Object.assign({}, base.payrollConfig, raw.payrollConfig || {}),
+    catalog: Object.assign({}, base.catalog, raw.catalog || {}),
+    hr: Object.assign({}, base.hr, raw.hr || {}),
+    operations: Object.assign({}, base.operations, raw.operations || {})
+  };
+  out.branch.schedule = Object.assign({}, base.branch.schedule, (raw.branch && raw.branch.schedule) || {});
+  ['services','retailProducts','cabinSupplies','serviceCategories','productCategories','supplyCategories'].forEach(k => {
+    if(!Array.isArray(out.catalog[k])) out.catalog[k] = base.catalog[k];
+  });
+  ['employees','attendanceLogs','absenceRecords','payrollAdvances','payrollRuns'].forEach(k => {
+    if(!Array.isArray(out.hr[k])) out.hr[k] = [];
+  });
+  ['clients','appointments','walkInQueue','sales','cashSessions','cashMovements','auditLog'].forEach(k => {
+    if(!Array.isArray(out.operations[k])) out.operations[k] = [];
+  });
+  return out;
+}
+
+/* =========================================================================
+   4. RUNTIME APP STATE & MASTER FIREWALL (60s AUTO-LOCK + DOM WIPE)
+   ========================================================================= */
+let state = createBlankState();
+let pendingSetupState = null;
+
+const UI = {
+  tab: 'pos',
+  posType: 'services',
+  posCat: 'ALL',
+  posSearch: '',
+  agendaSub: 'citas',
+  agendaDate: todayStr(),
+  invSub: 'retail',
+  payrollSub: 'calc',
+  payrollFrom: getMondayOfWeek(todayStr()),
+  payrollTo: getSaturdayOfWeek(getMondayOfWeek(todayStr())),
+  adminSub: 'branch',
+  clockPin: '',
+  clockSelectedEmp: '',
+  clockReceipt: null,
+  clockReceiptTimer: null,
+  isSubmittingSale: false,
+  consolidateBranches: [],
+  masterUnlocked: false,
+  masterRemaining: 0,
+  masterTimerId: null
+};
+
+function saveState(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }catch(e){
+    toast('Error al guardar en almacenamiento local: espacio insuficiente.', 'err');
+  }
+}
+
+function logAudit(action, detail){
+  state.operations.auditLog.unshift({
+    id: uid('AUD'),
+    at: nowIso(),
+    date: todayStr(),
+    time: nowTimeStr(),
+    action: action,
+    detail: detail
+  });
+  if(state.operations.auditLog.length > 500){
+    state.operations.auditLog.length = 500;
+  }
+}
+
+function getActiveCashSession(){
+  return state.operations.cashSessions.find(s => s.status === 'open') || null;
+}
+
+function getDraftCart(){
+  if(!state.operations.draftCart || typeof state.operations.draftCart !== 'object'){
+    state.operations.draftCart = {
+      barberId: '',
+      clientId: '',
+      clientName: '',
+      appointmentId: '',
+      walkInId: '',
+      items: [],
+      discount: 0,
+      discountReason: '',
+      tip: 0,
+      tipMethod: 'cash'
+    };
+  }
+  return state.operations.draftCart;
+}
+
+function clearDraftCart(){
+  state.operations.draftCart = {
+    barberId: getDraftCart().barberId || '',
+    clientId: '',
+    clientName: '',
+    appointmentId: '',
+    walkInId: '',
+    items: [],
+    discount: 0,
+    discountReason: '',
+    tip: 0,
+    tipMethod: 'cash'
+  };
+  saveState();
+}
+
+function unlockMasterSession(){
+  const secs = Number(state.security.payrollAutoLockSeconds) || 60;
+  UI.masterUnlocked = true;
+  UI.masterRemaining = secs;
+  updateMasterTimerUI();
+  if(UI.masterTimerId) clearInterval(UI.masterTimerId);
+  UI.masterTimerId = setInterval(() => {
+    if(!UI.masterUnlocked){ clearInterval(UI.masterTimerId); return; }
+    UI.masterRemaining--;
+    updateMasterTimerUI();
+    if(UI.masterRemaining <= 0){
+      lockMasterNow('Auto-bloqueo Master por inactividad (60 s).');
+    }
+  }, 1000);
+}
+
+function touchMasterActivity(){
+  if(UI.masterUnlocked && (UI.tab === 'payroll' || UI.tab === 'admin')){
+    UI.masterRemaining = Number(state.security.payrollAutoLockSeconds) || 60;
+    updateMasterTimerUI();
+  }
+}
+
+function lockMasterNow(reason){
+  UI.masterUnlocked = false;
+  UI.masterRemaining = 0;
+  if(UI.masterTimerId){ clearInterval(UI.masterTimerId); UI.masterTimerId = null; }
+  // HARD DOM WIPE OF SENSITIVE MASTER CONTAINERS
+  const pPay = document.getElementById('panel-payroll');
+  const pAdm = document.getElementById('panel-admin');
+  if(pPay) pPay.innerHTML = '';
+  if(pAdm) pAdm.innerHTML = '';
+  updateMasterTimerUI();
+  if(UI.tab === 'payroll' || UI.tab === 'admin'){
+    renderCurrentTab();
+  }
+  if(reason) toast(reason, 'warn');
+}
+
+function updateMasterTimerUI(){
+  const badge = document.getElementById('hdrMasterTimer');
+  const btn = document.getElementById('btnQuickLock');
+  if(UI.masterUnlocked){
+    badge.style.display = 'inline-flex';
+    badge.textContent = 'MASTER: ' + UI.masterRemaining + 's';
+    btn.style.display = 'inline-flex';
+  } else {
+    badge.style.display = 'none';
+    btn.style.display = 'none';
+  }
+}
+
+['click','keydown','input'].forEach(ev => {
+  document.addEventListener(ev, touchMasterActivity, {passive:true});
+});
+
+/* =========================================================================
+   5. TOASTS, MODALS & MASTER PIN PROMPT (ZERO ALERT/CONFIRM/PROMPT)
+   ========================================================================= */
+function toast(msg, type){
+  const box = document.getElementById('toastBox');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type || '');
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 220);
+  }, 3200);
+}
+
+function openModal(opts){
+  const ov = document.getElementById('modalOverlay');
+  const box = document.getElementById('modalBox');
+  box.className = 'modal' + (opts.wide ? ' wide' : '');
+  document.getElementById('modalTitle').textContent = opts.title || '';
+  document.getElementById('modalBody').innerHTML = opts.bodyHtml || '';
+  document.getElementById('modalFoot').innerHTML = opts.footerHtml || '';
+  ov.classList.add('show');
+  if(typeof opts.onMount === 'function') opts.onMount();
+}
+
+function closeModal(){
+  document.getElementById('modalOverlay').classList.remove('show');
+  document.getElementById('modalBody').innerHTML = '';
+  document.getElementById('modalFoot').innerHTML = '';
+}
+
+document.getElementById('modalOverlay').addEventListener('click', (e) => {
+  if(e.target.id === 'modalOverlay') closeModal();
+});
+document.addEventListener('keydown', (e) => {
+  if(e.key === 'Escape' && document.getElementById('modalOverlay').classList.contains('show')) closeModal();
+});
+
+function confirmDialog(title, message, onConfirm, isDanger){
+  openModal({
+    title: title,
+    bodyHtml: '<p style="margin:0;color:var(--text);">' + esc(message) + '</p>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>' +
+                '<button class="btn ' + (isDanger ? 'btn-err' : 'btn-gold') + '" id="btnConfirmOk">Confirmar</button>',
+    onMount: () => {
+      document.getElementById('btnConfirmOk').onclick = () => {
+        closeModal();
+        onConfirm();
+      };
+    }
+  });
+}
+
+function requestMasterPin(actionLabel, onSuccess){
+  if(!state.security.masterPinHash){
+    toast('Configura primero el PIN Master.', 'err');
+    return;
+  }
+  let entered = '';
+  openModal({
+    title: 'Autorización PIN Master',
+    bodyHtml:
+      '<div style="text-align:center;">' +
+        '<div style="font-size:13px;color:var(--muted);margin-bottom:8px;">Acción protegida: <b style="color:var(--gold);">' + esc(actionLabel) + '</b></div>' +
+        '<div class="pin-dots" id="mpinDots"></div>' +
+        '<input type="password" inputmode="numeric" maxlength="8" id="mpinInput" placeholder="Ingresa PIN Master" style="text-align:center;font-size:18px;letter-spacing:6px;max-width:240px;margin:0 auto 10px;">' +
+        '<div class="keypad" id="mpinPad">' +
+          ['1','2','3','4','5','6','7','8','9','Borrar','0','OK'].map(k =>
+            '<button type="button" class="key-btn" data-k="' + k + '">' + k + '</button>'
+          ).join('') +
+        '</div>' +
+        '<div id="mpinErr" style="color:var(--err);font-size:12px;min-height:18px;font-weight:700;"></div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>',
+    onMount: () => {
+      const inp = document.getElementById('mpinInput');
+      const errEl = document.getElementById('mpinErr');
+      const dotsEl = document.getElementById('mpinDots');
+      const renderDots = () => {
+        dotsEl.innerHTML = Array.from({length: Math.max(4, entered.length)}, (_, i) =>
+          '<span class="pin-dot' + (i < entered.length ? ' filled' : '') + '"></span>'
+        ).join('');
+      };
+      const verify = () => {
+        if(!entered){ errEl.textContent = 'Ingresa tu PIN Master.'; return; }
+        if(sha256(entered) === state.security.masterPinHash){
+          closeModal();
+          onSuccess();
+        } else {
+          errEl.textContent = 'PIN Master incorrecto.';
+          entered = '';
+          inp.value = '';
+          renderDots();
+          logAudit('PIN_MASTER_FAIL', 'Intento fallido en: ' + actionLabel);
+          saveState();
+        }
+      };
+      inp.addEventListener('input', () => {
+        entered = inp.value.replace(/\D/g,'').slice(0,8);
+        inp.value = entered;
+        errEl.textContent = '';
+        renderDots();
+      });
+      inp.addEventListener('keydown', (e) => {
+        if(e.key === 'Enter'){ e.preventDefault(); verify(); }
+      });
+      document.getElementById('mpinPad').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-k]');
+        if(!btn) return;
+        const k = btn.getAttribute('data-k');
+        if(k === 'Borrar'){ entered = entered.slice(0,-1); }
+        else if(k === 'OK'){ verify(); return; }
+        else if(entered.length < 8){ entered += k; }
+        inp.value = entered;
+        errEl.textContent = '';
+        renderDots();
+      });
+      renderDots();
+      setTimeout(() => inp.focus(), 80);
+    }
+  });
+}
+
+/* =========================================================================
+   6. FIRST-TIME SETUP & SEED IMPORT / EXPORT
+   ========================================================================= */
+function showSetupOverlay(){
+  document.getElementById('setupOverlay').classList.add('show');
+  backToSetupStep1();
+}
+function hideSetupOverlay(){
+  document.getElementById('setupOverlay').classList.remove('show');
+}
+function backToSetupStep1(){
+  pendingSetupState = null;
+  document.getElementById('setupStep1').style.display = 'block';
+  document.getElementById('setupManualForm').style.display = 'none';
+  document.getElementById('setupStep2').style.display = 'none';
+}
+function showManualSetupForm(){
+  document.getElementById('setupStep1').style.display = 'none';
+  document.getElementById('setupManualForm').style.display = 'block';
+  document.getElementById('setupStep2').style.display = 'none';
+}
+function continueManualBranch(){
+  const bid = document.getElementById('manBranchId').value.trim().toUpperCase();
+  const name = document.getElementById('manBranchName').value.trim();
+  const addr = document.getElementById('manBranchAddr').value.trim();
+  const pref = document.getElementById('manPrefix').value.trim().toUpperCase() || (bid ? bid + '-' : 'EMP-');
+  if(!bid || !name){
+    toast('Ingresa al menos Código y Nombre de Sucursal.', 'err');
+    return;
+  }
+  const s = createBlankState();
+  s.branch.branchId = bid;
+  s.branch.name = name;
+  s.branch.address = addr;
+  s.branch.employeePrefix = pref;
+  s.branch.whatsappConfirmationHeader = addr ? (name + ' | ' + addr) : name;
+  pendingSetupState = s;
+  openSetupPinStep();
+}
+
+function handleSetupFile(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const parsed = JSON.parse(String(reader.result));
+      if(!parsed || !parsed.branch || !parsed.branch.branchId){
+        toast('El archivo .json no corresponde a una semilla válida de este POS.', 'err');
+        return;
+      }
+      const norm = normalizeState(parsed);
+      if(norm.security.masterPinHash && !norm.security.requiresFirstTimeSetup){
+        // Complete backup restore in < 10s!
+        state = norm;
+        saveState();
+        hideSetupOverlay();
+        refreshHeader();
+        renderCurrentTab();
+        toast('Respaldo restaurado: ' + state.branch.name, 'ok');
+      } else {
+        pendingSetupState = norm;
+        openSetupPinStep();
+      }
+    }catch(err){
+      toast('Error al leer JSON: archivo dañado o formato inválido.', 'err');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function openSetupPinStep(){
+  document.getElementById('setupStep1').style.display = 'none';
+  document.getElementById('setupManualForm').style.display = 'none';
+  document.getElementById('setupStep2').style.display = 'block';
+  document.getElementById('setupLoadedInfo').innerHTML =
+    '<div><b>Sucursal cargada:</b> ' + esc(pendingSetupState.branch.name) + ' (' + esc(pendingSetupState.branch.branchId) + ')<br>' +
+    '<span style="font-size:12px;">' + esc(pendingSetupState.branch.address || 'Dirección pendiente de captura') + '</span></div>';
+  document.getElementById('setupPin1').value = '';
+  document.getElementById('setupPin2').value = '';
+  document.getElementById('setupPin1').focus();
+}
+
+function finishFirstTimeSetup(){
+  const p1 = document.getElementById('setupPin1').value.trim();
+  const p2 = document.getElementById('setupPin2').value.trim();
+  if(!/^\d{4,8}$/.test(p1)){
+    toast('El PIN Master debe tener entre 4 y 8 dígitos numéricos.', 'err');
+    return;
+  }
+  if(p1 !== p2){
+    toast('Los PIN no coinciden.', 'err');
+    return;
+  }
+  state = pendingSetupState || createBlankState();
+  state.security.masterPinHash = sha256(p1);
+  state.security.requiresFirstTimeSetup = false;
+  logAudit('SYSTEM_INIT', 'Sucursal activada: ' + state.branch.branchId + ' (' + state.branch.name + ')');
+  saveState();
+  hideSetupOverlay();
+  unlockMasterSession();
+  refreshHeader();
+  UI.tab = 'admin';
+  UI.adminSub = 'staff';
+  syncNavActive();
+  renderCurrentTab();
+  toast('Sucursal activada. Ya puedes capturar personal, servicios y productos.', 'ok');
+}
+
+function exportBackupJson(){
+  const stamp = todayStr() + '_' + nowTimeStr().replace(':','');
+  const fname = 'Respaldo_' + (state.branch.branchId || 'SUCURSAL') + '_' + stamp + '.json';
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fname;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 100);
+  logAudit('BACKUP_EXPORT', fname);
+  saveState();
+  toast('Respaldo descargado: ' + fname, 'ok');
+}
+
+/* =========================================================================
+   7. HEADER & TAB NAVIGATION
+   ========================================================================= */
+function refreshHeader(){
+  document.getElementById('hdrBranchName').textContent = state.branch.name || 'POS + RH Barbería';
+  document.getElementById('hdrBranchMeta').textContent =
+    (state.branch.branchId || 'SIN ID') + ' · ' + (state.branch.address || 'Sin dirección capturada');
+  const sess = getActiveCashSession();
+  const cs = document.getElementById('hdrCashStatus');
+  if(sess){
+    cs.className = 'pill ok';
+    cs.textContent = 'CAJA ABIERTA · ' + sess.openedTime;
+  } else {
+    cs.className = 'pill warn';
+    cs.textContent = 'CAJA CERRADA';
+  }
+}
+
+function syncNavActive(){
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-tab') === UI.tab);
+  });
+  document.querySelectorAll('.panel').forEach(p => {
+    p.classList.toggle('active', p.id === 'panel-' + UI.tab);
+  });
+}
+
+function switchTab(tab){
+  const leavingMaster = (UI.tab === 'payroll' || UI.tab === 'admin') && (tab !== 'payroll' && tab !== 'admin');
+  if(leavingMaster && UI.masterUnlocked){
+    lockMasterNow('Capa Master bloqueada automáticamente al regresar a mostrador.');
+  }
+  UI.tab = tab;
+  syncNavActive();
+  renderCurrentTab();
+}
+
+function renderCurrentTab(){
+  refreshHeader();
+  if(UI.tab === 'pos') renderPOS();
+  else if(UI.tab === 'agenda') renderAgenda();
+  else if(UI.tab === 'clock') renderClock();
+  else if(UI.tab === 'cash') renderCash();
+  else if(UI.tab === 'inventory') renderInventory();
+  else if(UI.tab === 'payroll') renderPayroll();
+  else if(UI.tab === 'admin') renderAdmin();
+}
+
+/* =========================================================================
+   8. CAPA 1 · POS MOSTRADOR (<= 3 TOQUES + BORRADOR + PIN AL VUELO)
+   ========================================================================= */
+function renderPOS(){
+  const el = document.getElementById('panel-pos');
+  const cart = getDraftCart();
+  const activeBarbers = state.hr.employees.filter(e => e.active);
+  if(!cart.barberId && activeBarbers.length === 1){
+    cart.barberId = activeBarbers[0].employeeId;
+    saveState();
+  }
+  const sess = getActiveCashSession();
+  const services = state.catalog.services.filter(s => s.active);
+  const products = state.catalog.retailProducts.filter(p => p.active);
+
+  const isServices = UI.posType === 'services';
+  const cats = isServices ? state.catalog.serviceCategories : state.catalog.productCategories;
+  const rawList = isServices ? services : products;
+  const q = UI.posSearch.trim().toLowerCase();
+  const filtered = rawList.filter(item => {
+    const okCat = UI.posCat === 'ALL' || item.category === UI.posCat;
+    const okQ = !q || item.name.toLowerCase().includes(q) || (item.sku && item.sku.toLowerCase().includes(q));
+    return okCat && okQ;
+  });
+
+  const subtotal = cart.items.reduce((s, it) => s + it.price * it.qty, 0);
+  const discount = Math.min(subtotal, Number(cart.discount) || 0);
+  const total = Math.max(0, subtotal - discount);
+  const tip = Math.max(0, Number(cart.tip) || 0);
+  const todaySales = state.operations.sales.filter(s => s.date === todayStr());
+
+  let warnings = '';
+  if(!sess){
+    warnings += '<div class="notice warn"><span>La caja del turno está cerrada. Abre caja antes de cobrar efectivo.</span><button class="btn btn-sm btn-warn" onclick="switchTab(\'cash\')">Ir a Abrir Caja</button></div>';
+  }
+  if(activeBarbers.length === 0 || (services.length === 0 && products.length === 0)){
+    warnings += '<div class="notice"><span>Falta capturar personal o catálogo de esta sucursal. Hazlo en minutos desde <b>Admin Sucursal</b>.</span><button class="btn btn-sm btn-gold" onclick="switchTab(\'admin\')">Abrir Admin</button></div>';
+  }
+
+  el.innerHTML = warnings +
+  '<div class="pos-layout">' +
+    '<div>' +
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">1. Atiende (Barbero / Colaborador)</h3><span style="font-size:12px;color:var(--muted);">Requerido para comisiones</span></div>' +
+        (activeBarbers.length
+          ? '<div class="barber-strip">' + activeBarbers.map(b =>
+              '<button class="barber-chip' + (cart.barberId === b.employeeId ? ' selected' : '') + '" onclick="posSelectBarber(\'' + esc(b.employeeId) + '\')">' +
+              esc(b.fullName) + ' <span style="opacity:.65;font-size:11px;">(' + esc(b.employeeId) + ')</span></button>'
+            ).join('') + '</div>'
+          : '<div class="empty" style="padding:10px;">Sin colaboradores activos. Da de alta en Admin &rarr; Personal.</div>') +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-header">' +
+          '<div style="display:flex;gap:6px;">' +
+            '<button class="btn btn-sm ' + (isServices ? 'btn-gold' : 'btn-ghost') + '" onclick="posSetType(\'services\')">Servicios (' + services.length + ')</button>' +
+            '<button class="btn btn-sm ' + (!isServices ? 'btn-gold' : 'btn-ghost') + '" onclick="posSetType(\'products\')">Reventa (' + products.length + ')</button>' +
+          '</div>' +
+          '<input style="max-width:220px;padding:7px 10px;" placeholder="Buscar servicio / SKU..." value="' + esc(UI.posSearch) + '" oninput="posSetSearch(this.value)">' +
+        '</div>' +
+        '<div class="cat-strip">' +
+          '<button class="cat-pill' + (UI.posCat === 'ALL' ? ' active' : '') + '" onclick="posSetCat(\'ALL\')">Todos</button>' +
+          cats.map(c => '<button class="cat-pill' + (UI.posCat === c ? ' active' : '') + '" onclick="posSetCat(\'' + jsArg(c) + '\')">' + esc(c) + '</button>').join('') +
+        '</div>' +
+        (filtered.length
+          ? '<div class="item-grid">' + filtered.map(it => {
+              const outOfStock = !isServices && (Number(it.stock) <= 0);
+              const lowStock = !isServices && !outOfStock && (Number(it.stock) <= Number(it.minStock || 0));
+              return '<button class="item-tile' + (outOfStock ? ' out' : '') + '" ' + (outOfStock ? 'disabled' : 'onclick="posAddItem(\'' + (isServices ? 'service' : 'product') + '\',\'' + esc(it.id) + '\')"') + '>' +
+                (!isServices ? '<span class="stock-tag ' + (outOfStock ? 'zero' : (lowStock ? 'low' : '')) + '">Stock: ' + Number(it.stock) + '</span>' : '') +
+                '<div><div class="item-name">' + esc(it.name) + '</div>' +
+                '<div class="item-meta">' + esc(it.category) + (isServices ? (' · ' + (it.durationMin || 30) + ' min') : (it.sku ? ' · ' + esc(it.sku) : '')) + '</div></div>' +
+                '<div class="item-price">' + money(it.price) + '</div>' +
+              '</button>';
+            }).join('') + '</div>'
+          : '<div class="empty">No hay elementos en esta vista. Captura tu catálogo en Admin Sucursal.</div>') +
+      '</div>' +
+    '</div>' +
+
+    '<div>' +
+      '<div class="card">' +
+        '<div class="card-header">' +
+          '<h3 class="card-title">Ticket en Curso</h3>' +
+          (cart.items.length ? '<button class="btn btn-sm btn-ghost" onclick="posClearCartConfirm()">Vaciar</button>' : '') +
+        '</div>' +
+        '<div style="margin-bottom:10px;">' +
+          '<label>Cliente (Opcional · Ficha rápida)</label>' +
+          '<div style="display:flex;gap:6px;">' +
+            '<select onchange="posSelectClient(this.value)">' +
+              '<option value="">— Cliente mostrador —</option>' +
+              state.operations.clients.map(c =>
+                '<option value="' + esc(c.id) + '"' + (cart.clientId === c.id ? ' selected' : '') + '>' + esc(c.name) + (c.phone ? ' (' + esc(c.phone) + ')' : '') + '</option>'
+              ).join('') +
+            '</select>' +
+            '<button class="btn btn-sm btn-ghost" title="Nuevo cliente" onclick="openClientModal(true)">+Nuevo</button>' +
+          '</div>' +
+          (cart.clientId ? renderClientHintBadge(cart.clientId) : '') +
+        '</div>' +
+
+        '<div class="cart-list">' +
+          (cart.items.length
+            ? cart.items.map((it, idx) =>
+                '<div class="cart-row">' +
+                  '<div style="min-width:0;flex:1;">' +
+                    '<div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(it.name) + '</div>' +
+                    '<div style="font-size:11px;color:var(--muted);">' + (it.type === 'service' ? 'Servicio' : 'Reventa') + ' · ' + money(it.price) + ' c/u</div>' +
+                  '</div>' +
+                  '<div class="cart-qty">' +
+                    '<button class="qty-btn" onclick="posChangeQty(' + idx + ',-1)">−</button>' +
+                    '<span style="min-width:22px;text-align:center;font-weight:800;">' + it.qty + '</span>' +
+                    '<button class="qty-btn" onclick="posChangeQty(' + idx + ',1)">+</button>' +
+                  '</div>' +
+                  '<div style="font-weight:800;min-width:64px;text-align:right;">' + money(it.price * it.qty) + '</div>' +
+                '</div>'
+              ).join('')
+            : '<div class="empty" style="padding:18px 8px;">Toca un servicio o producto para agregarlo al ticket.</div>') +
+        '</div>' +
+
+        '<div style="display:flex;gap:6px;margin-top:8px;">' +
+          '<button class="btn btn-sm btn-ghost" style="flex:1;" onclick="posApplyDiscountFlow()">Descuento (PIN Master)</button>' +
+          '<button class="btn btn-sm btn-ghost" style="flex:1;" onclick="posTipModal()">Propina: ' + money(tip) + '</button>' +
+        '</div>' +
+
+        '<div class="totals-box">' +
+          '<div class="tot-line"><span>Subtotal</span><span>' + money(subtotal) + '</span></div>' +
+          (discount > 0 ? '<div class="tot-line" style="color:var(--warn);"><span>Descuento (' + esc(cart.discountReason) + ')</span><span>-' + money(discount) + '</span></div>' : '') +
+          (tip > 0 ? '<div class="tot-line" style="color:var(--ok);"><span>Propina (' + (cart.tipMethod === 'cash' ? 'Efectivo' : 'Digital') + ' · No afecta venta)</span><span>+' + money(tip) + '</span></div>' : '') +
+          '<div class="tot-line grand"><span>TOTAL A COBRAR</span><span>' + money(total + tip) + '</span></div>' +
+        '</div>' +
+
+        '<button class="btn btn-gold btn-block" style="margin-top:10px;min-height:48px;font-size:15px;" ' +
+          (cart.items.length ? '' : 'disabled ') + 'onclick="openCheckoutModal()">COBRAR TICKET</button>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">Tickets de Hoy (' + todaySales.length + ')</h3></div>' +
+        (todaySales.length
+          ? '<div style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;">' +
+              todaySales.slice(0,20).map(s =>
+                '<div class="cart-row" style="' + (s.status === 'voided' ? 'opacity:.5;' : '') + '">' +
+                  '<div>' +
+                    '<div style="font-weight:800;font-size:13px;">' + esc(s.ticketNo) + ' · ' + money(s.total) + (s.status === 'voided' ? ' <span class="pill err">ANULADO</span>' : '') + '</div>' +
+                    '<div style="font-size:11px;color:var(--muted);">' + esc(s.time) + ' · ' + esc(s.barberName) + ' · ' + esc(s.paymentMethodLabel) + (s.tip > 0 ? ' · Propina ' + money(s.tip) : '') + '</div>' +
+                  '</div>' +
+                  '<div style="display:flex;gap:4px;">' +
+                    '<button class="btn btn-sm btn-ghost" onclick="printSaleTicket(\'' + esc(s.id) + '\')">80mm</button>' +
+                    '<button class="btn btn-sm btn-ghost" onclick="whatsappSaleReceipt(\'' + esc(s.id) + '\')">WA</button>' +
+                    (s.status !== 'voided' ? '<button class="btn btn-sm btn-err" onclick="voidSaleFlow(\'' + esc(s.id) + '\')">Anular</button>' : '') +
+                  '</div>' +
+                '</div>'
+              ).join('') +
+            '</div>'
+          : '<div class="empty" style="padding:12px;">Sin cobros registrados hoy.</div>') +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderClientHintBadge(clientId){
+  const c = state.operations.clients.find(x => x.id === clientId);
+  if(!c) return '';
+  return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:var(--gold-bg);border:1px solid rgba(212,162,76,.35);font-size:12px;">' +
+    '<b>Preferencia:</b> ' + esc(c.preferredCut || 'Sin nota') +
+    (c.combNumber ? ' · <b>Peine:</b> ' + esc(c.combNumber) : '') +
+    (c.allergies ? ' · <span style="color:var(--warn);"><b>Alerta:</b> ' + esc(c.allergies) + '</span>' : '') +
+    ' · Visitas: ' + (c.visits || 0) +
+  '</div>';
+}
+
+function posSelectBarber(empId){
+  const cart = getDraftCart();
+  cart.barberId = empId;
+  saveState();
+  renderPOS();
+}
+function posSetType(t){ UI.posType = t; UI.posCat = 'ALL'; renderPOS(); }
+function posSetCat(c){ UI.posCat = c; renderPOS(); }
+function posSetSearch(v){ UI.posSearch = v; renderPOS(); }
+function posSelectClient(cid){
+  const cart = getDraftCart();
+  cart.clientId = cid;
+  const c = state.operations.clients.find(x => x.id === cid);
+  cart.clientName = c ? c.name : '';
+  saveState();
+  renderPOS();
+}
+function posAddItem(type, id){
+  const cart = getDraftCart();
+  const src = type === 'service'
+    ? state.catalog.services.find(x => x.id === id)
+    : state.catalog.retailProducts.find(x => x.id === id);
+  if(!src) return;
+  const existing = cart.items.find(x => x.type === type && x.id === id);
+  if(type === 'product'){
+    const nextQty = existing ? existing.qty + 1 : 1;
+    if(nextQty > Number(src.stock)){
+      toast('Stock insuficiente para ' + src.name + ' (disponible: ' + src.stock + ').', 'warn');
+      return;
+    }
+  }
+  if(existing){
+    existing.qty += 1;
+  } else {
+    cart.items.push({
+      type: type,
+      id: src.id,
+      name: src.name,
+      price: Number(src.price) || 0,
+      cost: Number(src.cost) || 0,
+      commissionEligible: type === 'service' ? (src.commissionEligible !== false) : true,
+      qty: 1
+    });
+  }
+  saveState();
+  renderPOS();
+}
+function posChangeQty(idx, delta){
+  const cart = getDraftCart();
+  const item = cart.items[idx];
+  if(!item) return;
+  const next = item.qty + delta;
+  if(next <= 0){
+    cart.items.splice(idx, 1);
+  } else {
+    if(item.type === 'product'){
+      const prod = state.catalog.retailProducts.find(p => p.id === item.id);
+      if(prod && next > Number(prod.stock)){
+        toast('Stock máximo disponible: ' + prod.stock, 'warn');
+        return;
+      }
+    }
+    item.qty = next;
+  }
+  saveState();
+  renderPOS();
+}
+function posClearCartConfirm(){
+  confirmDialog('Vaciar Ticket', '¿Deseas limpiar los artículos del ticket en curso?', () => {
+    clearDraftCart();
+    renderPOS();
+  }, true);
+}
+function posApplyDiscountFlow(){
+  const cart = getDraftCart();
+  if(!cart.items.length){ toast('Agrega primero artículos al ticket.', 'warn'); return; }
+  requestMasterPin('Aplicar Descuento en Ticket', () => {
+    openModal({
+      title: 'Descuento Autorizado',
+      bodyHtml:
+        '<div class="grid">' +
+          '<div><label>Monto de Descuento ($ MXN)</label><input type="number" min="0" step="0.5" id="discAmt" value="' + (cart.discount || 0) + '"></div>' +
+          '<div><label>Motivo obligatorio (Bitácora)</label><input id="discReason" value="' + esc(cart.discountReason || '') + '" placeholder="Ej. Promoción cliente frecuente"></div>' +
+        '</div>',
+      footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="savePosDiscount()">Aplicar</button>'
+    });
+  });
+}
+function savePosDiscount(){
+  const cart = getDraftCart();
+  const amt = Math.max(0, Number(document.getElementById('discAmt').value) || 0);
+  const reason = document.getElementById('discReason').value.trim();
+  if(amt > 0 && !reason){ toast('Escribe el motivo del descuento para la bitácora.', 'err'); return; }
+  cart.discount = amt;
+  cart.discountReason = reason;
+  logAudit('DISCOUNT_AUTHORIZED', 'Monto: ' + money(amt) + ' | Motivo: ' + (reason || 'Retirado'));
+  saveState();
+  closeModal();
+  renderPOS();
+}
+function posTipModal(){
+  const cart = getDraftCart();
+  openModal({
+    title: 'Registrar Propina (Separada de Venta)',
+    bodyHtml:
+      '<div class="grid">' +
+        '<div><label>Monto de Propina ($ MXN)</label><input type="number" min="0" step="1" id="tipAmt" value="' + (cart.tip || 0) + '"></div>' +
+        '<div><label>Forma de Recepción</label>' +
+          '<select id="tipMethod">' +
+            '<option value="cash"' + (cart.tipMethod === 'cash' ? ' selected' : '') + '>Efectivo (entrega directa / cajón)</option>' +
+            '<option value="digital"' + (cart.tipMethod === 'digital' ? ' selected' : '') + '>Digital (Tarjeta / Transferencia · ligada a nómina)</option>' +
+          '</select>' +
+        '</div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="savePosTip()">Guardar Propina</button>'
+  });
+}
+function savePosTip(){
+  const cart = getDraftCart();
+  cart.tip = Math.max(0, Number(document.getElementById('tipAmt').value) || 0);
+  cart.tipMethod = document.getElementById('tipMethod').value;
+  saveState();
+  closeModal();
+  renderPOS();
+}
+
+function openCheckoutModal(){
+  const cart = getDraftCart();
+  if(!cart.items.length) return;
+  if(!cart.barberId){
+    toast('Selecciona primero el barbero/colaborador que atendió.', 'warn');
+    return;
+  }
+  const subtotal = cart.items.reduce((s, it) => s + it.price * it.qty, 0);
+  const discount = Math.min(subtotal, Number(cart.discount) || 0);
+  const saleTotal = Math.max(0, subtotal - discount);
+  const tip = Math.max(0, Number(cart.tip) || 0);
+  const grandTotal = saleTotal + tip;
+
+  openModal({
+    title: 'Cobro Rápido · ' + money(grandTotal),
+    bodyHtml:
+      '<div class="grid">' +
+        '<div class="kpi"><div class="kpi-label">Total Venta' + (tip > 0 ? ' + Propina (' + money(tip) + ')' : '') + '</div><div class="kpi-val gold">' + money(grandTotal) + '</div></div>' +
+        '<div><label>Método de Pago</label>' +
+          '<select id="payMethod" onchange="updateCheckoutMethod()">' +
+            '<option value="cash">Efectivo</option>' +
+            '<option value="transfer">Transferencia</option>' +
+            '<option value="card">Tarjeta</option>' +
+            '<option value="mixed">Mixto (Efectivo + Digital)</option>' +
+          '</select>' +
+        '</div>' +
+        '<div id="payCashBlock">' +
+          '<label>Efectivo Recibido ($ MXN)</label>' +
+          '<input type="number" min="0" step="0.5" id="payCashRec" value="' + grandTotal.toFixed(2) + '" oninput="recalcCheckoutChange(' + grandTotal + ')">' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">' +
+            [grandTotal, 100, 200, 500, 1000].map(v =>
+              '<button type="button" class="btn btn-sm btn-ghost" onclick="setPayCash(' + Number(v).toFixed(2) + ',' + grandTotal + ')">' + money(v) + '</button>'
+            ).join('') +
+          '</div>' +
+          '<div id="payChangeBox" style="margin-top:10px;font-size:16px;font-weight:900;color:var(--ok);">Cambio: $0.00</div>' +
+        '</div>' +
+        '<div id="payMixedBlock" style="display:none;">' +
+          '<div class="grid grid-2">' +
+            '<div><label>Parte en Efectivo</label><input type="number" min="0" step="0.5" id="payMixCash" value="0" oninput="recalcMixed(' + grandTotal + ')"></div>' +
+            '<div><label>Parte Digital (Transf./Tarj.)</label><input type="number" min="0" step="0.5" id="payMixDigital" value="' + grandTotal.toFixed(2) + '" readonly></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>',
+    footerHtml:
+      '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>' +
+      '<button class="btn btn-ok" id="btnConfirmSale" onclick="finalizeSale()">Confirmar Cobro</button>'
+  });
+}
+
+function updateCheckoutMethod(){
+  const m = document.getElementById('payMethod').value;
+  document.getElementById('payCashBlock').style.display = (m === 'cash') ? 'block' : 'none';
+  document.getElementById('payMixedBlock').style.display = (m === 'mixed') ? 'block' : 'none';
+}
+function setPayCash(val, total){
+  document.getElementById('payCashRec').value = Number(val).toFixed(2);
+  recalcCheckoutChange(total);
+}
+function recalcCheckoutChange(total){
+  const rec = Number(document.getElementById('payCashRec').value) || 0;
+  const diff = rec - total;
+  const el = document.getElementById('payChangeBox');
+  if(diff < 0){
+    el.style.color = 'var(--err)';
+    el.textContent = 'Falta: ' + money(Math.abs(diff));
+  } else {
+    el.style.color = 'var(--ok)';
+    el.textContent = 'Cambio: ' + money(diff);
+  }
+}
+function recalcMixed(total){
+  const c = Math.max(0, Math.min(total, Number(document.getElementById('payMixCash').value) || 0));
+  document.getElementById('payMixDigital').value = Math.max(0, total - c).toFixed(2);
+}
+
+function finalizeSale(){
+  if(UI.isSubmittingSale) return;
+  UI.isSubmittingSale = true;
+  try{
+    const cart = getDraftCart();
+    const barber = state.hr.employees.find(e => e.employeeId === cart.barberId);
+    if(!barber){ toast('Barbero inválido.', 'err'); return; }
+    const subtotal = cart.items.reduce((s, it) => s + it.price * it.qty, 0);
+    const discount = Math.min(subtotal, Number(cart.discount) || 0);
+    const total = Math.max(0, subtotal - discount);
+    const tip = Math.max(0, Number(cart.tip) || 0);
+    const grand = total + tip;
+
+    const method = document.getElementById('payMethod').value;
+    let cashIn = 0, digitalIn = 0, cashReceived = 0, change = 0;
+    const labels = {cash:'Efectivo',transfer:'Transferencia',card:'Tarjeta',mixed:'Mixto'};
+
+    if(method === 'cash'){
+      cashReceived = Number(document.getElementById('payCashRec').value) || 0;
+      if(cashReceived + 0.001 < grand){
+        toast('El efectivo recibido es menor al total.', 'err');
+        return;
+      }
+      change = Math.max(0, cashReceived - grand);
+      cashIn = total;
+    } else if(method === 'mixed'){
+      const mixCash = Math.max(0, Number(document.getElementById('payMixCash').value) || 0);
+      if(mixCash > grand){ toast('El efectivo mixto excede el total.', 'err'); return; }
+      cashIn = Math.min(total, mixCash);
+      digitalIn = Math.max(0, total - cashIn);
+      cashReceived = mixCash;
+    } else {
+      digitalIn = total;
+    }
+
+    // Deduct retail product stock
+    cart.items.forEach(it => {
+      if(it.type === 'product'){
+        const prod = state.catalog.retailProducts.find(p => p.id === it.id);
+        if(prod) prod.stock = Math.max(0, Number(prod.stock) - it.qty);
+      }
+    });
+
+    const seq = state.branch.nextTicketSeq || 1;
+    state.branch.nextTicketSeq = seq + 1;
+    const ticketNo = (state.branch.branchId || 'MN') + '-T' + String(seq).padStart(5, '0');
+    const sess = getActiveCashSession();
+
+    const sale = {
+      id: uid('SAL'),
+      ticketNo: ticketNo,
+      branchId: state.branch.branchId,
+      cashSessionId: sess ? sess.id : null,
+      date: todayStr(),
+      time: nowTimeStr(),
+      at: nowIso(),
+      barberId: barber.employeeId,
+      barberName: barber.fullName,
+      clientId: cart.clientId || null,
+      clientName: cart.clientName || 'Mostrador',
+      items: JSON.parse(JSON.stringify(cart.items)),
+      subtotal: subtotal,
+      discount: discount,
+      discountReason: cart.discountReason || '',
+      total: total,
+      tip: tip,
+      tipMethod: cart.tipMethod || 'cash',
+      paymentMethod: method,
+      paymentMethodLabel: labels[method] || method,
+      cashAmount: cashIn,
+      digitalAmount: digitalIn,
+      cashReceived: cashReceived,
+      change: change,
+      status: 'completed'
+    };
+
+    state.operations.sales.unshift(sale);
+
+    // Update client visit count
+    if(sale.clientId){
+      const cl = state.operations.clients.find(c => c.id === sale.clientId);
+      if(cl){ cl.visits = (cl.visits || 0) + 1; cl.lastVisit = sale.date; }
+    }
+    // Complete linked appointment or walk-in
+    if(cart.appointmentId){
+      const ap = state.operations.appointments.find(a => a.id === cart.appointmentId);
+      if(ap) ap.status = 'completed';
+    }
+    if(cart.walkInId){
+      state.operations.walkInQueue = state.operations.walkInQueue.filter(w => w.id !== cart.walkInId);
+    }
+
+    clearDraftCart();
+    saveState();
+    closeModal();
+    renderPOS();
+
+    // Post-sale clean dialog
+    openModal({
+      title: 'Cobro Completado · ' + sale.ticketNo,
+      bodyHtml:
+        '<div style="text-align:center;">' +
+          '<div class="kpi-val ok" style="font-size:26px;">' + money(sale.total) + '</div>' +
+          (sale.change > 0 ? '<div style="margin-top:6px;font-size:16px;font-weight:800;color:var(--gold);">Cambio a entregar: ' + money(sale.change) + '</div>' : '') +
+          '<div style="font-size:12px;color:var(--muted);margin-top:6px;">Atendió: ' + esc(sale.barberName) + ' · ' + esc(sale.paymentMethodLabel) + '</div>' +
+        '</div>',
+      footerHtml:
+        '<button class="btn btn-ghost" onclick="whatsappSaleReceipt(\'' + esc(sale.id) + '\')">Comprobante WhatsApp</button>' +
+        '<button class="btn btn-gold" onclick="printSaleTicket(\'' + esc(sale.id) + '\')">Imprimir Ticket 80mm</button>' +
+        '<button class="btn btn-ok" onclick="closeModal()">Listo</button>'
+    });
+  } finally {
+    UI.isSubmittingSale = false;
+  }
+}
+
+function voidSaleFlow(saleId){
+  const sale = state.operations.sales.find(s => s.id === saleId);
+  if(!sale || sale.status === 'voided') return;
+  requestMasterPin('Anular Ticket ' + sale.ticketNo, () => {
+    openModal({
+      title: 'Anular Ticket ' + sale.ticketNo,
+      bodyHtml:
+        '<label>Motivo de anulación (obligatorio en bitácora)</label>' +
+        '<input id="voidReason" placeholder="Ej. Error de captura / cliente canceló producto">',
+      footerHtml:
+        '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>' +
+        '<button class="btn btn-err" onclick="executeVoidSale(\'' + esc(saleId) + '\')">Confirmar Anulación</button>'
+    });
+  });
+}
+
+function executeVoidSale(saleId){
+  const reason = document.getElementById('voidReason').value.trim();
+  if(!reason){ toast('Escribe el motivo de la anulación.', 'err'); return; }
+  const sale = state.operations.sales.find(s => s.id === saleId);
+  if(!sale || sale.status === 'voided') return;
+  sale.status = 'voided';
+  sale.voidReason = reason;
+  sale.voidedAt = nowIso();
+  // Restore retail product stock
+  sale.items.forEach(it => {
+    if(it.type === 'product'){
+      const p = state.catalog.retailProducts.find(x => x.id === it.id);
+      if(p) p.stock = Number(p.stock) + it.qty;
+    }
+  });
+  logAudit('SALE_VOIDED', sale.ticketNo + ' (' + money(sale.total) + ') | Motivo: ' + reason);
+  saveState();
+  closeModal();
+  renderPOS();
+  toast('Ticket ' + sale.ticketNo + ' anulado y stock devuelto.', 'warn');
+}
+
+function printSaleTicket(saleId){
+  const s = state.operations.sales.find(x => x.id === saleId);
+  if(!s) return;
+  const html =
+    '<h2>' + esc(state.branch.name) + '</h2>' +
+    '<div class="p-center">' + esc(state.branch.address) + '</div>' +
+    (state.branch.phone ? '<div class="p-center">Tel: ' + esc(state.branch.phone) + '</div>' : '') +
+    '<div class="p-line"></div>' +
+    '<div class="p-row"><span>Ticket:</span><span class="p-bold">' + esc(s.ticketNo) + '</span></div>' +
+    '<div class="p-row"><span>Fecha:</span><span>' + esc(s.date) + ' ' + esc(s.time) + '</span></div>' +
+    '<div class="p-row"><span>Barbero:</span><span>' + esc(s.barberName) + '</span></div>' +
+    '<div class="p-row"><span>Cliente:</span><span>' + esc(s.clientName) + '</span></div>' +
+    '<div class="p-line"></div>' +
+    s.items.map(it => '<div class="p-row"><span>' + it.qty + 'x ' + esc(it.name) + '</span><span>' + money(it.price * it.qty) + '</span></div>').join('') +
+    '<div class="p-line"></div>' +
+    '<div class="p-row"><span>Subtotal:</span><span>' + money(s.subtotal) + '</span></div>' +
+    (s.discount > 0 ? '<div class="p-row"><span>Descuento:</span><span>-' + money(s.discount) + '</span></div>' : '') +
+    '<div class="p-row p-bold"><span>TOTAL VENTA:</span><span>' + money(s.total) + '</span></div>' +
+    (s.tip > 0 ? '<div class="p-row"><span>Propina:</span><span>' + money(s.tip) + '</span></div>' : '') +
+    '<div class="p-row"><span>Pago:</span><span>' + esc(s.paymentMethodLabel) + '</span></div>' +
+    (s.change > 0 ? '<div class="p-row"><span>Cambio:</span><span>' + money(s.change) + '</span></div>' : '') +
+    (s.status === 'voided' ? '<div class="p-line"></div><div class="p-center p-bold">*** TICKET ANULADO ***</div>' : '') +
+    '<div class="p-line"></div>' +
+    '<div class="p-center">Gracias por tu preferencia</div>';
+  triggerPrint80mm(html);
+}
+
+function whatsappSaleReceipt(saleId){
+  const s = state.operations.sales.find(x => x.id === saleId);
+  if(!s) return;
+  const header = state.branch.whatsappConfirmationHeader || (state.branch.name + ' | ' + state.branch.address);
+  const lines = [
+    '*' + header + '*',
+    'Comprobante: ' + s.ticketNo,
+    'Fecha: ' + s.date + ' ' + s.time,
+    'Atendió: ' + s.barberName,
+    '---'
+  ];
+  s.items.forEach(it => lines.push(it.qty + 'x ' + it.name + ' — ' + money(it.price * it.qty)));
+  lines.push('---');
+  if(s.discount > 0) lines.push('Descuento: -' + money(s.discount));
+  lines.push('*TOTAL: ' + money(s.total) + '* (' + s.paymentMethodLabel + ')');
+  if(s.tip > 0) lines.push('Propina: ' + money(s.tip));
+  lines.push('¡Gracias por visitarnos!');
+  openWhatsAppPreview('Comprobante WhatsApp', lines.join('\n'), '');
+}
+
+function openWhatsAppPreview(title, text, phone){
+  const cleanPhone = String(phone || '').replace(/\D/g,'');
+  const waUrl = 'https://wa.me/' + (cleanPhone ? (cleanPhone.length === 10 ? '52' + cleanPhone : cleanPhone) : '') + '?text=' + encodeURIComponent(text);
+  openModal({
+    title: title,
+    bodyHtml:
+      '<textarea id="waTextPreview" rows="8" readonly style="font-size:13px;">' + esc(text) + '</textarea>',
+    footerHtml:
+      '<button class="btn btn-ghost" onclick="copyWaPreview()">Copiar Texto</button>' +
+      '<a class="btn btn-ok" style="text-decoration:none;" href="' + esc(waUrl) + '" target="_blank" rel="noopener">Abrir WhatsApp</a>'
+  });
+}
+function copyWaPreview(){
+  const ta = document.getElementById('waTextPreview');
+  if(!ta) return;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(ta.value).then(() => toast('Texto copiado.', 'ok')).catch(() => { ta.select(); document.execCommand('copy'); toast('Texto copiado.', 'ok'); });
+  } else {
+    ta.select(); document.execCommand('copy'); toast('Texto copiado.', 'ok');
+  }
+}
+
+/* =========================================================================
+   9. CAPA 1 · AGENDA + FILA WALK-IN + FICHA DE CLIENTES
+   ========================================================================= */
+function renderAgenda(){
+  const el = document.getElementById('panel-agenda');
+  const sub = UI.agendaSub;
+  const dayKey = getDayKey(UI.agendaDate);
+  const sched = state.branch.schedule[dayKey] || {open:'',close:'',closed:true};
+
+  let body = '';
+  if(sub === 'citas'){
+    const list = state.operations.appointments
+      .filter(a => a.date === UI.agendaDate)
+      .sort((a,b) => a.time.localeCompare(b.time));
+    body =
+      '<div class="card">' +
+        '<div class="card-header">' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<input type="date" style="width:auto;" value="' + esc(UI.agendaDate) + '" onchange="agendaSetDate(this.value)">' +
+            '<span class="pill ' + (sched.closed ? 'err' : 'gold') + '">' +
+              (sched.closed ? (DAY_LABELS[dayKey] + ': CERRADO') : (DAY_LABELS[dayKey] + ': ' + sched.open + ' – ' + sched.close)) +
+            '</span>' +
+          '</div>' +
+          '<button class="btn btn-gold" onclick="openAppointmentModal()">+ Nueva Cita</button>' +
+        '</div>' +
+        (list.length
+          ? '<div class="table-wrap"><table><thead><tr><th>Hora</th><th>Cliente</th><th>Barbero</th><th>Servicio</th><th>Anticipo</th><th>Estatus</th><th>Acciones</th></tr></thead><tbody>' +
+            list.map(a =>
+              '<tr>' +
+                '<td style="font-weight:800;">' + esc(a.time) + '</td>' +
+                '<td><b>' + esc(a.clientName) + '</b><br><span style="font-size:11px;color:var(--muted);">' + esc(a.clientPhone || '') + '</span></td>' +
+                '<td>' + esc(a.barberName) + '</td>' +
+                '<td>' + esc(a.serviceName) + '</td>' +
+                '<td>' + (a.deposit > 0 ? money(a.deposit) : '—') + '</td>' +
+                '<td>' +
+                  '<select style="padding:5px 8px;font-size:12px;" onchange="updateApptStatus(\'' + esc(a.id) + '\',this.value)">' +
+                    [['scheduled','Agendada'],['confirmed','Confirmada'],['in_chair','En Sillón'],['completed','Completada'],['no_show','No-Show'],['cancelled','Cancelada']].map(st =>
+                      '<option value="' + st[0] + '"' + (a.status === st[0] ? ' selected' : '') + '>' + st[1] + '</option>'
+                    ).join('') +
+                  '</select>' +
+                '</td>' +
+                '<td style="white-space:nowrap;">' +
+                  '<button class="btn btn-sm btn-ghost" onclick="whatsappApptConfirm(\'' + esc(a.id) + '\')">WA Cita</button> ' +
+                  (a.status !== 'completed' && a.status !== 'cancelled'
+                    ? '<button class="btn btn-sm btn-ok" onclick="sendApptToPOS(\'' + esc(a.id) + '\')">Cobrar</button>'
+                    : '') +
+                '</td>' +
+              '</tr>'
+            ).join('') +
+            '</tbody></table></div>'
+          : '<div class="empty">No hay citas agendadas para ' + esc(UI.agendaDate) + '.</div>') +
+      '</div>';
+  } else if(sub === 'walkin'){
+    const q = state.operations.walkInQueue;
+    body =
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">Fila Walk-In (Sin Cita · 1 Toque)</h3><button class="btn btn-gold" onclick="openWalkInModal()">+ Anotar Turno</button></div>' +
+        (q.length
+          ? '<div class="grid grid-2">' + q.map((w, idx) =>
+              '<div class="kpi" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
+                '<div>' +
+                  '<div style="font-weight:800;font-size:15px;">#' + (idx+1) + ' · ' + esc(w.clientName) + '</div>' +
+                  '<div style="font-size:12px;color:var(--muted);">Llegada: ' + esc(w.arrivedTime) + ' · Barbero: ' + esc(w.barberName || 'Siguiente disponible') + (w.serviceName ? ' · ' + esc(w.serviceName) : '') + '</div>' +
+                '</div>' +
+                '<div style="display:flex;gap:6px;">' +
+                  '<button class="btn btn-sm btn-ok" onclick="sendWalkInToPOS(\'' + esc(w.id) + '\')">A Cobro</button>' +
+                  '<button class="btn btn-sm btn-ghost" onclick="removeWalkIn(\'' + esc(w.id) + '\')">✕</button>' +
+                '</div>' +
+              '</div>'
+            ).join('') + '</div>'
+          : '<div class="empty">Fila Walk-In vacía.</div>') +
+      '</div>';
+  } else {
+    const clients = state.operations.clients;
+    body =
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">Carpeta de Clientes (' + clients.length + ')</h3><button class="btn btn-gold" onclick="openClientModal(false)">+ Nuevo Cliente</button></div>' +
+        (clients.length
+          ? '<div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Teléfono</th><th>Corte / Fade</th><th>Peine</th><th>Alergias / Notas</th><th>Visitas</th><th></th></tr></thead><tbody>' +
+            clients.map(c =>
+              '<tr>' +
+                '<td><b>' + esc(c.name) + '</b></td>' +
+                '<td>' + esc(c.phone || '—') + '</td>' +
+                '<td>' + esc(c.preferredCut || '—') + '</td>' +
+                '<td>' + esc(c.combNumber || '—') + '</td>' +
+                '<td>' + esc(c.allergies || '—') + '</td>' +
+                '<td>' + (c.visits || 0) + (c.lastVisit ? '<br><span style="font-size:11px;color:var(--muted);">' + esc(c.lastVisit) + '</span>' : '') + '</td>' +
+                '<td><button class="btn btn-sm btn-ghost" onclick="openClientModal(false,\'' + esc(c.id) + '\')">Editar</button></td>' +
+              '</tr>'
+            ).join('') +
+            '</tbody></table></div>'
+          : '<div class="empty">Sin clientes registrados aún.</div>') +
+      '</div>';
+  }
+
+  el.innerHTML =
+    '<div class="subtabs">' +
+      '<button class="subtab' + (sub === 'citas' ? ' active' : '') + '" onclick="agendaSetSub(\'citas\')">Citas del Día</button>' +
+      '<button class="subtab' + (sub === 'walkin' ? ' active' : '') + '" onclick="agendaSetSub(\'walkin\')">Fila Walk-In (' + state.operations.walkInQueue.length + ')</button>' +
+      '<button class="subtab' + (sub === 'clientes' ? ' active' : '') + '" onclick="agendaSetSub(\'clientes\')">Ficha de Clientes (' + state.operations.clients.length + ')</button>' +
+    '</div>' + body;
+}
+
+function agendaSetSub(s){ UI.agendaSub = s; renderAgenda(); }
+function agendaSetDate(d){ UI.agendaDate = d || todayStr(); renderAgenda(); }
+
+function openAppointmentModal(){
+  const barbers = state.hr.employees.filter(e => e.active);
+  const services = state.catalog.services.filter(s => s.active);
+  openModal({
+    title: 'Agendar Cita · ' + state.branch.name,
+    bodyHtml:
+      '<div class="grid grid-2">' +
+        '<div><label>Fecha</label><input type="date" id="apDate" value="' + esc(UI.agendaDate) + '"></div>' +
+        '<div><label>Hora</label><input type="time" id="apTime" value="12:00"></div>' +
+        '<div><label>Nombre Cliente</label><input id="apClientName" placeholder="Ej. Carlos"></div>' +
+        '<div><label>WhatsApp Cliente</label><input id="apClientPhone" placeholder="10 dígitos"></div>' +
+        '<div><label>Barbero</label><select id="apBarber">' +
+          '<option value="">— Cualquiera disponible —</option>' +
+          barbers.map(b => '<option value="' + esc(b.employeeId) + '">' + esc(b.fullName) + '</option>').join('') +
+        '</select></div>' +
+        '<div><label>Servicio</label><select id="apService">' +
+          '<option value="">— Seleccionar —</option>' +
+          services.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + ' (' + money(s.price) + ')</option>').join('') +
+        '</select></div>' +
+        '<div><label>Anticipo recibido ($ MXN)</label><input type="number" min="0" step="1" id="apDeposit" value="' + (state.payrollConfig.appointmentDepositRequired ? (state.payrollConfig.defaultDepositAmount || 0) : 0) + '"></div>' +
+        '<div><label>Notas</label><input id="apNotes" placeholder="Fade medio, etc."></div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveAppointment()">Guardar Cita</button>'
+  });
+}
+
+function saveAppointment(){
+  const date = document.getElementById('apDate').value;
+  const time = document.getElementById('apTime').value;
+  const clientName = document.getElementById('apClientName').value.trim();
+  const clientPhone = document.getElementById('apClientPhone').value.trim();
+  const barberId = document.getElementById('apBarber').value;
+  const serviceId = document.getElementById('apService').value;
+  const deposit = Math.max(0, Number(document.getElementById('apDeposit').value) || 0);
+  const notes = document.getElementById('apNotes').value.trim();
+
+  if(!date || !time || !clientName){
+    toast('Completa fecha, hora y nombre del cliente.', 'err'); return;
+  }
+  const dk = getDayKey(date);
+  const sch = state.branch.schedule[dk];
+  if(sch && sch.closed){
+    toast('La sucursal aparece CERRADA el ' + DAY_LABELS[dk] + '.', 'warn');
+  }
+  // Check overlap for same barber
+  if(barberId){
+    const clash = state.operations.appointments.find(a =>
+      a.date === date && a.time === time && a.barberId === barberId && a.status !== 'cancelled' && a.status !== 'no_show'
+    );
+    if(clash){
+      toast('Empalme detectado: ese barbero ya tiene cita a las ' + time + '.', 'err');
+      return;
+    }
+  }
+  const barber = state.hr.employees.find(e => e.employeeId === barberId);
+  const svc = state.catalog.services.find(s => s.id === serviceId);
+  const seq = state.branch.nextAppointmentSeq || 1;
+  state.branch.nextAppointmentSeq = seq + 1;
+
+  state.operations.appointments.push({
+    id: uid('APT'),
+    code: 'C-' + String(seq).padStart(4,'0'),
+    date: date,
+    time: time,
+    clientName: clientName,
+    clientPhone: clientPhone,
+    barberId: barberId || '',
+    barberName: barber ? barber.fullName : 'Por asignar',
+    serviceId: serviceId || '',
+    serviceName: svc ? svc.name : 'Servicio por definir',
+    deposit: deposit,
+    notes: notes,
+    status: 'scheduled'
+  });
+  saveState();
+  closeModal();
+  UI.agendaDate = date;
+  renderAgenda();
+  toast('Cita agendada correctamente.', 'ok');
+}
+
+function updateApptStatus(id, st){
+  const ap = state.operations.appointments.find(a => a.id === id);
+  if(!ap) return;
+  ap.status = st;
+  saveState();
+  renderAgenda();
+}
+
+function whatsappApptConfirm(id){
+  const ap = state.operations.appointments.find(a => a.id === id);
+  if(!ap) return;
+  const header = state.branch.whatsappConfirmationHeader || (state.branch.name + ' | ' + state.branch.address);
+  // First line ALWAYS states exact branch and address to prevent cross-branch mixups
+  const msg = [
+    '*SUCURSAL CONFIRMADA: ' + header + '*',
+    '',
+    'Hola ' + ap.clientName + ', confirmamos tu cita:',
+    'Fecha: ' + ap.date,
+    'Hora: ' + ap.time,
+    'Servicio: ' + ap.serviceName,
+    'Barbero: ' + ap.barberName,
+    ap.deposit > 0 ? ('Anticipo registrado: ' + money(ap.deposit)) : '',
+    '',
+    'Por favor verifica la dirección arriba para acudir al local correcto. ¡Te esperamos!'
+  ].filter(Boolean).join('\n');
+  openWhatsAppPreview('Confirmación de Cita WhatsApp', msg, ap.clientPhone);
+}
+
+function sendApptToPOS(id){
+  const ap = state.operations.appointments.find(a => a.id === id);
+  if(!ap) return;
+  const cart = getDraftCart();
+  if(ap.barberId) cart.barberId = ap.barberId;
+  cart.clientName = ap.clientName;
+  cart.appointmentId = ap.id;
+  if(ap.serviceId){
+    const svc = state.catalog.services.find(s => s.id === ap.serviceId);
+    if(svc){
+      cart.items.push({
+        type:'service', id:svc.id, name:svc.name, price:Number(svc.price)||0, cost:0,
+        commissionEligible: svc.commissionEligible !== false, qty:1
+      });
+    }
+  }
+  saveState();
+  switchTab('pos');
+  toast('Cita cargada al POS de mostrador.', 'ok');
+}
+
+function openWalkInModal(){
+  const barbers = state.hr.employees.filter(e => e.active);
+  const services = state.catalog.services.filter(s => s.active);
+  openModal({
+    title: 'Anotar en Fila Walk-In',
+    bodyHtml:
+      '<div class="grid">' +
+        '<div><label>Nombre Cliente</label><input id="wkName" placeholder="Ej. Luis"></div>' +
+        '<div><label>Barbero preferido (Opcional)</label><select id="wkBarber"><option value="">Siguiente disponible</option>' +
+          barbers.map(b => '<option value="' + esc(b.employeeId) + '">' + esc(b.fullName) + '</option>').join('') +
+        '</select></div>' +
+        '<div><label>Servicio estimado</label><select id="wkService"><option value="">Por definir</option>' +
+          services.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('') +
+        '</select></div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveWalkIn()">Agregar a Fila</button>'
+  });
+}
+function saveWalkIn(){
+  const name = document.getElementById('wkName').value.trim();
+  if(!name){ toast('Escribe el nombre del cliente.', 'err'); return; }
+  const bId = document.getElementById('wkBarber').value;
+  const sId = document.getElementById('wkService').value;
+  const b = state.hr.employees.find(e => e.employeeId === bId);
+  const s = state.catalog.services.find(x => x.id === sId);
+  state.operations.walkInQueue.push({
+    id: uid('WLK'),
+    clientName: name,
+    barberId: bId,
+    barberName: b ? b.fullName : '',
+    serviceId: sId,
+    serviceName: s ? s.name : '',
+    arrivedTime: nowTimeStr()
+  });
+  saveState();
+  closeModal();
+  renderAgenda();
+}
+function removeWalkIn(id){
+  state.operations.walkInQueue = state.operations.walkInQueue.filter(w => w.id !== id);
+  saveState();
+  renderAgenda();
+}
+function sendWalkInToPOS(id){
+  const w = state.operations.walkInQueue.find(x => x.id === id);
+  if(!w) return;
+  const cart = getDraftCart();
+  if(w.barberId) cart.barberId = w.barberId;
+  cart.clientName = w.clientName;
+  cart.walkInId = w.id;
+  if(w.serviceId){
+    const svc = state.catalog.services.find(s => s.id === w.serviceId);
+    if(svc){
+      cart.items.push({type:'service', id:svc.id, name:svc.name, price:Number(svc.price)||0, cost:0, commissionEligible: svc.commissionEligible !== false, qty:1});
+    }
+  }
+  saveState();
+  switchTab('pos');
+  toast('Cliente Walk-In pasado a cobro.', 'ok');
+}
+
+function openClientModal(selectInPos, editId){
+  const c = editId ? state.operations.clients.find(x => x.id === editId) : null;
+  openModal({
+    title: c ? 'Editar Ficha de Cliente' : 'Nueva Ficha de Cliente',
+    bodyHtml:
+      '<div class="grid grid-2">' +
+        '<div><label>Nombre</label><input id="clName" value="' + esc(c ? c.name : '') + '"></div>' +
+        '<div><label>Teléfono / WhatsApp</label><input id="clPhone" value="' + esc(c ? c.phone : '') + '"></div>' +
+        '<div><label>Tipo de Corte / Fade Preferido</label><input id="clCut" value="' + esc(c ? c.preferredCut : '') + '" placeholder="Ej. Mid fade con textura"></div>' +
+        '<div><label>Número de Peine</label><input id="clComb" value="' + esc(c ? c.combNumber : '') + '" placeholder="Ej. #1.5 a #0"></div>' +
+        '<div style="grid-column:1/-1;"><label>Alergias / Notas de Piel</label><input id="clAllergy" value="' + esc(c ? c.allergies : '') + '" placeholder="Ej. Piel sensible a navaja"></div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveClient(' + (selectInPos ? 'true' : 'false') + ',\'' + esc(editId || '') + '\')">Guardar Ficha</button>'
+  });
+}
+function saveClient(selectInPos, editId){
+  const name = document.getElementById('clName').value.trim();
+  if(!name){ toast('Ingresa el nombre del cliente.', 'err'); return; }
+  const data = {
+    name: name,
+    phone: document.getElementById('clPhone').value.trim(),
+    preferredCut: document.getElementById('clCut').value.trim(),
+    combNumber: document.getElementById('clComb').value.trim(),
+    allergies: document.getElementById('clAllergy').value.trim()
+  };
+  let savedId = editId;
+  if(editId){
+    const c = state.operations.clients.find(x => x.id === editId);
+    if(c) Object.assign(c, data);
+  } else {
+    savedId = uid('CLI');
+    state.operations.clients.unshift(Object.assign({id: savedId, visits: 0, lastVisit: ''}, data));
+  }
+  if(selectInPos){
+    const cart = getDraftCart();
+    cart.clientId = savedId;
+    cart.clientName = name;
+  }
+  saveState();
+  closeModal();
+  renderCurrentTab();
+  toast('Ficha de cliente guardada.', 'ok');
+}
+
+/* =========================================================================
+   10. CAPA 1 · CHECADOR OPERATIVO (CERO DATOS SALARIALES EN DOM)
+   ========================================================================= */
+function renderClock(){
+  const el = document.getElementById('panel-clock');
+  const activeEmps = state.hr.employees.filter(e => e.active);
+  const now = new Date();
+  const clockStr = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+
+  el.innerHTML =
+    '<div class="card" style="max-width:560px;margin:0 auto;">' +
+      '<div style="text-align:center;margin-bottom:14px;">' +
+        '<div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Reloj Checador Operativo · ' + esc(state.branch.name) + '</div>' +
+        '<div style="font-size:36px;font-weight:900;color:var(--gold);letter-spacing:1px;">' + clockStr + '</div>' +
+        '<div style="font-size:12px;color:var(--muted);">' + esc(todayStr()) + ' · Privacidad activa (solo acuse de hora)</div>' +
+      '</div>' +
+
+      (UI.clockReceipt
+        ? '<div class="notice ' + (UI.clockReceipt.late ? 'warn' : 'ok') + '" style="flex-direction:column;text-align:center;">' +
+            '<div style="font-size:16px;font-weight:900;">' + esc(UI.clockReceipt.title) + '</div>' +
+            '<div>' + esc(UI.clockReceipt.detail) + '</div>' +
+          '</div>'
+        : '') +
+
+      (activeEmps.length === 0
+        ? '<div class="empty">No hay empleados activos registrados. Da de alta al personal en Admin Sucursal para generar su Número de Empleado y NIP.</div>'
+        : '<div>' +
+            '<label>1. Selecciona tu Número de Empleado</label>' +
+            '<select id="clkEmpSel" onchange="clockSelectEmp(this.value)">' +
+              '<option value="">— Selecciona colaborador —</option>' +
+              activeEmps.map(e =>
+                '<option value="' + esc(e.employeeId) + '"' + (UI.clockSelectedEmp === e.employeeId ? ' selected' : '') + '>' +
+                esc(e.employeeId) + ' · ' + esc(e.fullName) + '</option>'
+              ).join('') +
+            '</select>' +
+            '<div style="margin-top:12px;text-align:center;">' +
+              '<label>2. Ingresa tu NIP Personal</label>' +
+              '<div class="pin-dots">' +
+                Array.from({length: Math.max(4, UI.clockPin.length)}, (_, i) =>
+                  '<span class="pin-dot' + (i < UI.clockPin.length ? ' filled' : '') + '"></span>'
+                ).join('') +
+              '</div>' +
+              '<div class="keypad">' +
+                ['1','2','3','4','5','6','7','8','9','Limpiar','0','⌫'].map(k =>
+                  '<button type="button" class="key-btn" onclick="clockKey(\'' + k + '\')">' + k + '</button>'
+                ).join('') +
+              '</div>' +
+            '</div>' +
+            '<div class="grid grid-2" style="margin-top:12px;">' +
+              '<button class="btn btn-ok" style="min-height:48px;" onclick="clockPunch(\'IN\')">CHECAR ENTRADA</button>' +
+              '<button class="btn btn-err" style="min-height:48px;" onclick="clockPunch(\'OUT\')">CHECAR SALIDA</button>' +
+              '<button class="btn btn-ghost" onclick="clockPunch(\'BREAK_OUT\')">Salida Comida</button>' +
+              '<button class="btn btn-ghost" onclick="clockPunch(\'BREAK_IN\')">Regreso Comida</button>' +
+            '</div>' +
+          '</div>') +
+    '</div>';
+}
+
+function clockSelectEmp(id){ UI.clockSelectedEmp = id; }
+function clockKey(k){
+  if(k === 'Limpiar') UI.clockPin = '';
+  else if(k === '⌫') UI.clockPin = UI.clockPin.slice(0,-1);
+  else if(UI.clockPin.length < 8) UI.clockPin += k;
+  renderClock();
+}
+
+function clockPunch(type){
+  const empId = UI.clockSelectedEmp;
+  if(!empId){ toast('Selecciona tu Número de Empleado.', 'warn'); return; }
+  if(!UI.clockPin){ toast('Ingresa tu NIP personal.', 'warn'); return; }
+  const emp = state.hr.employees.find(e => e.employeeId === empId && e.active);
+  if(!emp){ toast('Colaborador no encontrado.', 'err'); return; }
+  if(sha256(UI.clockPin) !== emp.pinHash){
+    UI.clockPin = '';
+    renderClock();
+    toast('NIP incorrecto.', 'err');
+    return;
+  }
+
+  // Anti-double-punch lock
+  const blockMin = Number(state.payrollConfig.doublePunchBlockMinutes) || 2;
+  const nowMs = Date.now();
+  const lastLog = state.hr.attendanceLogs.find(l => l.employeeId === emp.employeeId);
+  if(lastLog){
+    const diffMin = (nowMs - new Date(lastLog.at).getTime()) / 60000;
+    if(diffMin < blockMin){
+      UI.clockPin = '';
+      renderClock();
+      toast('Checada bloqueada: acabas de registrar hace menos de ' + blockMin + ' min.', 'warn');
+      return;
+    }
+  }
+
+  const dStr = todayStr();
+  const tStr = nowTimeStr();
+  let isLate = false;
+  let lateMinutes = 0;
+
+  if(type === 'IN'){
+    const dk = getDayKey(dStr);
+    const branchOpen = (state.branch.schedule[dk] && !state.branch.schedule[dk].closed) ? state.branch.schedule[dk].open : '';
+    const expectedStart = emp.customStartTime || branchOpen;
+    const expMin = minutesOfDay(expectedStart);
+    const curMin = minutesOfDay(tStr);
+    const tol = Number(state.payrollConfig.lateToleranceMinutes) || 0;
+    if(expMin !== null && curMin !== null && curMin > expMin + tol){
+      isLate = true;
+      lateMinutes = curMin - expMin;
+    }
+  }
+
+  const typeLabels = {IN:'ENTRADA',OUT:'SALIDA',BREAK_OUT:'SALIDA COMIDA',BREAK_IN:'REGRESO COMIDA'};
+  state.hr.attendanceLogs.unshift({
+    id: uid('CHK'),
+    employeeId: emp.employeeId,
+    employeeName: emp.fullName,
+    date: dStr,
+    time: tStr,
+    at: nowIso(),
+    type: type,
+    late: isLate,
+    lateMinutes: lateMinutes,
+    assistedClose: false
+  });
+  saveState();
+
+  UI.clockPin = '';
+  UI.clockReceipt = {
+    late: isLate,
+    title: typeLabels[type] + ' REGISTRADA · ' + tStr,
+    detail: emp.employeeId + ' · ' + emp.fullName + (type === 'IN' ? (isLate ? (' — RETARDO (+' + lateMinutes + ' min)') : ' — A TIEMPO') : '')
+  };
+  if(UI.clockReceiptTimer) clearTimeout(UI.clockReceiptTimer);
+  UI.clockReceiptTimer = setTimeout(() => {
+    UI.clockReceipt = null;
+    if(UI.tab === 'clock') renderClock();
+  }, 8000);
+  renderClock();
+}
+
+/* =========================================================================
+   11. CAPA 1 · CAJA BLINDADA + CIERRE ASISTIDO + AUSENCIAS + CORTE CIEGO
+   ========================================================================= */
+function getOpenShiftsToday(){
+  const today = todayStr();
+  const byEmp = {};
+  state.hr.attendanceLogs.filter(l => l.date === today).forEach(l => {
+    if(!byEmp[l.employeeId]) byEmp[l.employeeId] = [];
+    byEmp[l.employeeId].push(l);
+  });
+  const open = [];
+  Object.keys(byEmp).forEach(eid => {
+    const logs = byEmp[eid].sort((a,b) => a.at.localeCompare(b.at));
+    const hasIn = logs.some(l => l.type === 'IN');
+    const last = logs[logs.length - 1];
+    if(hasIn && last.type !== 'OUT'){
+      open.push({employeeId: eid, employeeName: last.employeeName, inTime: logs.find(l => l.type === 'IN').time});
+    }
+  });
+  return open;
+}
+
+function getUnclassifiedAbsencesToday(){
+  const today = todayStr();
+  const dk = getDayKey(today);
+  const punchedIds = new Set(state.hr.attendanceLogs.filter(l => l.date === today && l.type === 'IN').map(l => l.employeeId));
+  const absIds = new Set(state.hr.absenceRecords.filter(a => a.date === today).map(a => a.employeeId));
+  return state.hr.employees.filter(e =>
+    e.active &&
+    Array.isArray(e.workDays) && e.workDays.includes(dk) &&
+    !punchedIds.has(e.employeeId) &&
+    !absIds.has(e.employeeId)
+  );
+}
+
+function computeCashSessionExpected(sess){
+  const sales = state.operations.sales.filter(s => s.cashSessionId === sess.id && s.status !== 'voided');
+  const cashSales = sales.reduce((sum, s) => sum + (Number(s.cashAmount) || 0), 0);
+  const digitalSales = sales.reduce((sum, s) => sum + (Number(s.digitalAmount) || 0), 0);
+  const cashTips = sales.filter(s => s.tipMethod === 'cash').reduce((sum, s) => sum + (Number(s.tip) || 0), 0);
+  const digitalTips = sales.filter(s => s.tipMethod === 'digital').reduce((sum, s) => sum + (Number(s.tip) || 0), 0);
+  const movs = state.operations.cashMovements.filter(m => m.cashSessionId === sess.id);
+  const cashInExtra = movs.filter(m => m.type === 'in').reduce((s, m) => s + Number(m.amount), 0);
+  const cashExpenses = movs.filter(m => m.type === 'out').reduce((s, m) => s + Number(m.amount), 0);
+  const cashAdvances = movs.filter(m => m.type === 'payroll_advance').reduce((s, m) => s + Number(m.amount), 0);
+  const expectedDrawer = (Number(sess.openingCash) || 0) + cashSales + cashInExtra - cashExpenses - cashAdvances;
+  return {
+    salesCount: sales.length,
+    cashSales, digitalSales, totalSales: cashSales + digitalSales,
+    cashTips, digitalTips, cashInExtra, cashExpenses, cashAdvances, expectedDrawer
+  };
+}
+
+function renderCash(){
+  const el = document.getElementById('panel-cash');
+  const sess = getActiveCashSession();
+  const closedList = state.operations.cashSessions.filter(s => s.status === 'closed').slice(0,10);
+
+  if(!sess){
+    el.innerHTML =
+      '<div class="card" style="max-width:480px;margin:0 auto 16px;">' +
+        '<h3 class="card-title" style="margin-bottom:12px;">Apertura de Caja del Turno</h3>' +
+        '<label>Fondo inicial en cajón ($ MXN)</label>' +
+        '<input type="number" min="0" step="0.5" id="openCashAmt" value="0" placeholder="Ej. 500">' +
+        '<button class="btn btn-ok btn-block" style="margin-top:12px;" onclick="openCashSession()">Abrir Caja</button>' +
+      '</div>' +
+      renderClosedSessionsCard(closedList);
+    return;
+  }
+
+  const openShifts = getOpenShiftsToday();
+  const missingEmps = getUnclassifiedAbsencesToday();
+  const movs = state.operations.cashMovements.filter(m => m.cashSessionId === sess.id);
+
+  el.innerHTML =
+    '<div class="grid grid-2">' +
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">Turno Activo · ' + esc(sess.date) + ' (' + esc(sess.openedTime) + ')</h3><span class="pill ok">ABIERTA</span></div>' +
+        '<div class="grid grid-2" style="margin-bottom:12px;">' +
+          '<div class="kpi"><div class="kpi-label">Fondo Inicial</div><div class="kpi-val">' + money(sess.openingCash) + '</div></div>' +
+          '<div class="kpi"><div class="kpi-label">Movimientos de Cajón</div><div class="kpi-val">' + movs.length + '</div></div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
+          '<button class="btn btn-sm btn-ghost" onclick="openCashMoveModal(\'in\')">+ Entrada Efectivo</button>' +
+          '<button class="btn btn-sm btn-warn" onclick="openCashMoveModal(\'out\')">− Gasto / Retiro (PIN)</button>' +
+          '<button class="btn btn-sm btn-gold" onclick="openAdvanceModal(\'drawer_cash\')">− Vale Nómina Cajón (PIN)</button>' +
+        '</div>' +
+        (movs.length
+          ? '<div class="table-wrap"><table><thead><tr><th>Hora</th><th>Tipo</th><th>Concepto</th><th>Monto</th></tr></thead><tbody>' +
+            movs.map(m =>
+              '<tr><td>' + esc(m.time) + '</td><td>' +
+              (m.type === 'in' ? '<span class="pill ok">Entrada</span>' : (m.type === 'payroll_advance' ? '<span class="pill gold">Vale Cajón</span>' : '<span class="pill warn">Egreso</span>')) +
+              '</td><td>' + esc(m.note) + '</td><td style="font-weight:800;">' + money(m.amount) + '</td></tr>'
+            ).join('') + '</tbody></table></div>'
+          : '<div class="empty" style="padding:12px;">Sin movimientos manuales en este turno.</div>') +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">Corte Ciego y Cierre Asistido</h3></div>' +
+        (openShifts.length
+          ? '<div class="notice warn"><div><b>Pre-Mortem · Turnos sin checar salida (' + openShifts.length + '):</b><br>' +
+            openShifts.map(o => esc(o.employeeName) + ' (entró ' + esc(o.inTime) + ')').join(', ') +
+            '</div><button class="btn btn-sm btn-warn" onclick="assistedCloseAllShifts()">Cerrar Salidas (1 clic · PIN)</button></div>'
+          : '<div class="notice ok"><span>Cero turnos abiertos sin salida hoy.</span></div>') +
+
+        (missingEmps.length
+          ? '<div class="notice err" style="flex-direction:column;align-items:stretch;">' +
+              '<div><b>Personal programado hoy sin checada (' + missingEmps.length + '):</b> Clasifica antes de cerrar para nómina exacta.</div>' +
+              missingEmps.map(e =>
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.1);">' +
+                  '<span><b>' + esc(e.employeeId) + '</b> ' + esc(e.fullName) + '</span>' +
+                  '<div style="display:flex;gap:4px;flex-wrap:wrap;">' +
+                    '<button class="btn btn-sm btn-err" onclick="quickClassifyAbsence(\'' + esc(e.employeeId) + '\',\'unjustified\')">Falta Inj.</button>' +
+                    '<button class="btn btn-sm btn-warn" onclick="quickClassifyAbsence(\'' + esc(e.employeeId) + '\',\'justified\')">Justificada</button>' +
+                    '<button class="btn btn-sm btn-ghost" onclick="quickClassifyAbsence(\'' + esc(e.employeeId) + '\',\'rest\')">Descanso</button>' +
+                    '<button class="btn btn-sm btn-ghost" onclick="quickClassifyAbsence(\'' + esc(e.employeeId) + '\',\'permit\')">Permiso</button>' +
+                  '</div>' +
+                '</div>'
+              ).join('') +
+            '</div>'
+          : '') +
+
+        '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;"><b>Corte Ciego:</b> cuenta billetes y monedas en cajón sin ver el esperado. El sistema revela el cuadre exacto al cerrar con PIN Master.</div>' +
+        '<div class="grid grid-3" id="denomGrid">' +
+          DENOMS.map(d =>
+            '<div><label>$' + d + '</label><input type="number" min="0" step="1" class="denom-in" data-val="' + d + '" value="0" oninput="recalcBlindCount()"></div>'
+          ).join('') +
+        '</div>' +
+        '<div class="kpi" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;">' +
+          '<span class="kpi-label">Total Efectivo Contado</span>' +
+          '<span class="kpi-val gold" id="blindCountTotal">$0.00</span>' +
+        '</div>' +
+        '<button class="btn btn-gold btn-block" style="margin-top:12px;" onclick="closeCashSessionFlow()">Ejecutar Corte Ciego (PIN Master)</button>' +
+      '</div>' +
+    '</div>' +
+    renderClosedSessionsCard(closedList);
+}
+
+function renderClosedSessionsCard(list){
+  return '<div class="card"><div class="card-header"><h3 class="card-title">Cortes Cerrados Recientes</h3></div>' +
+    (list.length
+      ? '<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Venta Total</th><th>Esperado Cajón</th><th>Contado</th><th>Diferencia</th><th></th></tr></thead><tbody>' +
+        list.map(s => {
+          const diff = Number(s.variance) || 0;
+          const cls = Math.abs(diff) < 0.01 ? 'ok' : (diff < 0 ? 'err' : 'warn');
+          return '<tr><td>' + esc(s.date) + ' ' + esc(s.closedTime) + '</td><td>' + money(s.summary.totalSales) + '</td><td>' + money(s.summary.expectedDrawer) + '</td><td>' + money(s.countedCash) + '</td>' +
+            '<td><span class="pill ' + cls + '">' + (diff >= 0 ? '+' : '') + money(diff) + '</span></td>' +
+            '<td><button class="btn btn-sm btn-ghost" onclick="printCashSession(\'' + esc(s.id) + '\')">80mm</button></td></tr>';
+        }).join('') + '</tbody></table></div>'
+      : '<div class="empty" style="padding:12px;">Sin cortes cerrados aún.</div>') +
+  '</div>';
+}
+
+function openCashSession(){
+  const opening = Math.max(0, Number(document.getElementById('openCashAmt').value) || 0);
+  state.operations.cashSessions.unshift({
+    id: uid('CSH'),
+    branchId: state.branch.branchId,
+    date: todayStr(),
+    openedTime: nowTimeStr(),
+    openedAt: nowIso(),
+    openingCash: opening,
+    status: 'open'
+  });
+  logAudit('CASH_OPEN', 'Fondo inicial: ' + money(opening));
+  saveState();
+  renderCurrentTab();
+  toast('Caja abierta con ' + money(opening), 'ok');
+}
+
+function openCashMoveModal(type){
+  const run = () => {
+    openModal({
+      title: type === 'in' ? 'Entrada de Efectivo a Cajón' : 'Egreso / Gasto de Cajón',
+      bodyHtml:
+        '<div class="grid">' +
+          '<div><label>Monto ($ MXN)</label><input type="number" min="0" step="0.5" id="cmAmt"></div>' +
+          '<div><label>Concepto obligatorio</label><input id="cmNote" placeholder="Ej. Compra de navajas / cambio"></div>' +
+        '</div>',
+      footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveCashMove(\'' + type + '\')">Registrar</button>'
+    });
+  };
+  if(type === 'out') requestMasterPin('Registrar Egreso de Caja', run);
+  else run();
+}
+
+function saveCashMove(type){
+  const sess = getActiveCashSession();
+  if(!sess){ toast('No hay caja abierta.', 'err'); return; }
+  const amt = Math.max(0, Number(document.getElementById('cmAmt').value) || 0);
+  const note = document.getElementById('cmNote').value.trim();
+  if(amt <= 0 || !note){ toast('Captura monto y concepto.', 'err'); return; }
+  state.operations.cashMovements.unshift({
+    id: uid('MOV'),
+    cashSessionId: sess.id,
+    date: todayStr(),
+    time: nowTimeStr(),
+    at: nowIso(),
+    type: type,
+    amount: amt,
+    note: note
+  });
+  logAudit('CASH_' + type.toUpperCase(), money(amt) + ' | ' + note);
+  saveState();
+  closeModal();
+  renderCash();
+  toast('Movimiento registrado en caja.', 'ok');
+}
+
+function assistedCloseAllShifts(){
+  const open = getOpenShiftsToday();
+  if(!open.length) return;
+  requestMasterPin('Cierre Asistido de Salidas (' + open.length + ')', () => {
+    const t = nowTimeStr();
+    const d = todayStr();
+    open.forEach(o => {
+      state.hr.attendanceLogs.unshift({
+        id: uid('CHK'),
+        employeeId: o.employeeId,
+        employeeName: o.employeeName,
+        date: d,
+        time: t,
+        at: nowIso(),
+        type: 'OUT',
+        late: false,
+        lateMinutes: 0,
+        assistedClose: true
+      });
+    });
+    logAudit('ASSISTED_SHIFT_CLOSE', 'Salidas cerradas: ' + open.map(o => o.employeeId).join(', '));
+    saveState();
+    renderCash();
+    toast('Salidas cerradas con firma Master.', 'ok');
+  });
+}
+
+function quickClassifyAbsence(empId, kind){
+  const emp = state.hr.employees.find(e => e.employeeId === empId);
+  if(!emp) return;
+  requestMasterPin('Clasificar Ausencia · ' + emp.fullName, () => {
+    state.hr.absenceRecords.unshift({
+      id: uid('ABS'),
+      employeeId: emp.employeeId,
+      employeeName: emp.fullName,
+      date: todayStr(),
+      type: kind,
+      note: 'Clasificado en cierre de turno',
+      at: nowIso()
+    });
+    logAudit('ABSENCE_RECORDED', emp.employeeId + ' | ' + todayStr() + ' | ' + kind);
+    saveState();
+    renderCash();
+    toast('Ausencia registrada para nómina.', 'ok');
+  });
+}
+
+function recalcBlindCount(){
+  let total = 0;
+  document.querySelectorAll('.denom-in').forEach(inp => {
+    total += (Number(inp.getAttribute('data-val')) || 0) * Math.max(0, Number(inp.value) || 0);
+  });
+  const el = document.getElementById('blindCountTotal');
+  if(el) el.textContent = money(total);
+  return total;
+}
+
+function closeCashSessionFlow(){
+  const sess = getActiveCashSession();
+  if(!sess) return;
+  const breakdown = {};
+  let counted = 0;
+  document.querySelectorAll('.denom-in').forEach(inp => {
+    const val = Number(inp.getAttribute('data-val'));
+    const qty = Math.max(0, Number(inp.value) || 0);
+    if(qty > 0) breakdown[val] = qty;
+    counted += val * qty;
+  });
+
+  requestMasterPin('Cerrar Caja y Revelar Corte Ciego', () => {
+    const summary = computeCashSessionExpected(sess);
+    const variance = counted - summary.expectedDrawer;
+    sess.status = 'closed';
+    sess.closedTime = nowTimeStr();
+    sess.closedAt = nowIso();
+    sess.countedCash = counted;
+    sess.denominations = breakdown;
+    sess.summary = summary;
+    sess.variance = variance;
+    logAudit('CASH_CLOSE', 'Esperado: ' + money(summary.expectedDrawer) + ' | Contado: ' + money(counted) + ' | Dif: ' + money(variance));
+    saveState();
+    renderCash();
+    openModal({
+      title: 'Resultado del Corte Ciego',
+      bodyHtml:
+        '<div class="grid grid-2">' +
+          '<div class="kpi"><div class="kpi-label">Venta Total Turno</div><div class="kpi-val">' + money(summary.totalSales) + '</div></div>' +
+          '<div class="kpi"><div class="kpi-label">Esperado en Cajón</div><div class="kpi-val">' + money(summary.expectedDrawer) + '</div></div>' +
+          '<div class="kpi"><div class="kpi-label">Efectivo Contado</div><div class="kpi-val gold">' + money(counted) + '</div></div>' +
+          '<div class="kpi"><div class="kpi-label">Diferencia</div><div class="kpi-val ' + (Math.abs(variance)<0.01?'ok':(variance<0?'err':'gold')) + '">' + (variance>=0?'+':'') + money(variance) + '</div></div>' +
+        '</div>' +
+        '<div style="font-size:12px;color:var(--muted);margin-top:10px;">' +
+          'Efectivo ventas: ' + money(summary.cashSales) + ' · Digital: ' + money(summary.digitalSales) +
+          ' · Propinas efec/dig: ' + money(summary.cashTips) + ' / ' + money(summary.digitalTips) +
+          ' · Gastos cajón: ' + money(summary.cashExpenses) + ' · Vales nómina cajón: ' + money(summary.cashAdvances) +
+        '</div>',
+      footerHtml:
+        '<button class="btn btn-gold" onclick="printCashSession(\'' + esc(sess.id) + '\')">Imprimir Corte 80mm</button>' +
+        '<button class="btn btn-ok" onclick="closeModal()">Finalizar</button>'
+    });
+  });
+}
+
+function printCashSession(id){
+  const s = state.operations.cashSessions.find(x => x.id === id);
+  if(!s || !s.summary) return;
+  const sm = s.summary;
+  const html =
+    '<h2>CORTE DE CAJA CIEGO</h2>' +
+    '<div class="p-center">' + esc(state.branch.name) + '</div>' +
+    '<div class="p-center">' + esc(s.date) + ' · ' + esc(s.openedTime) + ' a ' + esc(s.closedTime) + '</div>' +
+    '<div class="p-line"></div>' +
+    '<div class="p-row"><span>Tickets completados:</span><span>' + sm.salesCount + '</span></div>' +
+    '<div class="p-row"><span>Ventas Efectivo:</span><span>' + money(sm.cashSales) + '</span></div>' +
+    '<div class="p-row"><span>Ventas Digital:</span><span>' + money(sm.digitalSales) + '</span></div>' +
+    '<div class="p-row p-bold"><span>VENTA NETA TOTAL:</span><span>' + money(sm.totalSales) + '</span></div>' +
+    '<div class="p-line"></div>' +
+    '<div class="p-row"><span>Fondo Inicial:</span><span>' + money(s.openingCash) + '</span></div>' +
+    '<div class="p-row"><span>+ Entradas Efec.:</span><span>' + money(sm.cashInExtra) + '</span></div>' +
+    '<div class="p-row"><span>- Gastos Cajón:</span><span>' + money(sm.cashExpenses) + '</span></div>' +
+    '<div class="p-row"><span>- Vales Nómina Cajón:</span><span>' + money(sm.cashAdvances) + '</span></div>' +
+    '<div class="p-row p-bold"><span>ESPERADO CAJÓN:</span><span>' + money(sm.expectedDrawer) + '</span></div>' +
+    '<div class="p-row p-bold"><span>CONTADO CAJÓN:</span><span>' + money(s.countedCash) + '</span></div>' +
+    '<div class="p-row p-bold"><span>DIFERENCIA:</span><span>' + (s.variance>=0?'+':'') + money(s.variance) + '</span></div>' +
+    '<div class="p-line"></div>' +
+    '<div class="p-row"><span>Propinas Efectivo:</span><span>' + money(sm.cashTips) + '</span></div>' +
+    '<div class="p-row"><span>Propinas Digitales:</span><span>' + money(sm.digitalTips) + '</span></div>' +
+    '<div class="p-line"></div><div class="p-center">Firma Encargado / Master</div>';
+  triggerPrint80mm(html);
+}
+
+/* =========================================================================
+   12. CAPA 1 · INVENTARIO SEPARADO (REVENTA VS INSUMOS DE SILLÓN)
+   ========================================================================= */
+function renderInventory(){
+  const el = document.getElementById('panel-inventory');
+  const isRetail = UI.invSub === 'retail';
+  const list = isRetail ? state.catalog.retailProducts : state.catalog.cabinSupplies;
+  const lowCount = list.filter(x => Number(x.stock) <= Number(x.minStock || 0)).length;
+
+  el.innerHTML =
+    '<div class="subtabs">' +
+      '<button class="subtab' + (isRetail ? ' active' : '') + '" onclick="invSetSub(\'retail\')">Productos de Reventa (' + state.catalog.retailProducts.length + ')</button>' +
+      '<button class="subtab' + (!isRetail ? ' active' : '') + '" onclick="invSetSub(\'supplies\')">Insumos Internos de Sillón (' + state.catalog.cabinSupplies.length + ')</button>' +
+    '</div>' +
+    (lowCount > 0 ? '<div class="notice warn"><span>Alerta de reorden: <b>' + lowCount + '</b> artículos están en o por debajo de su stock mínimo.</span></div>' : '') +
+    '<div class="card">' +
+      '<div class="card-header">' +
+        '<h3 class="card-title">' + (isRetail ? 'Inventario de Reventa (Venta al Público)' : 'Insumos de Sillón / Cabina (Consumo Interno)') + '</h3>' +
+        '<button class="btn btn-sm btn-gold" onclick="switchTab(\'admin\')">Alta / Edición en Admin</button>' +
+      '</div>' +
+      (list.length
+        ? '<div class="table-wrap"><table><thead><tr><th>Artículo</th><th>Categoría</th>' + (isRetail ? '<th>Precio Venta</th>' : '<th>Unidad</th>') + '<th>Stock</th><th>Mínimo</th><th>Ajuste (PIN)</th></tr></thead><tbody>' +
+          list.map(x => {
+            const low = Number(x.stock) <= Number(x.minStock || 0);
+            return '<tr>' +
+              '<td><b>' + esc(x.name) + '</b>' + (x.sku ? '<br><span style="font-size:11px;color:var(--muted);">SKU: ' + esc(x.sku) + '</span>' : '') + '</td>' +
+              '<td>' + esc(x.category) + '</td>' +
+              '<td>' + (isRetail ? money(x.price) : esc(x.unit || 'pza')) + '</td>' +
+              '<td><span class="pill ' + (Number(x.stock) <= 0 ? 'err' : (low ? 'warn' : 'ok')) + '">' + Number(x.stock) + '</span></td>' +
+              '<td>' + Number(x.minStock || 0) + '</td>' +
+              '<td style="white-space:nowrap;">' +
+                '<button class="btn btn-sm btn-ok" onclick="adjustStockFlow(\'' + (isRetail?'retail':'supplies') + '\',\'' + esc(x.id) + '\',1)">+ Entrada</button> ' +
+                '<button class="btn btn-sm btn-warn" onclick="adjustStockFlow(\'' + (isRetail?'retail':'supplies') + '\',\'' + esc(x.id) + '\',-1)">− Salida</button>' +
+              '</td>' +
+            '</tr>';
+          }).join('') + '</tbody></table></div>'
+        : '<div class="empty">Sin artículos capturados en esta categoría. Regístralos en Admin Sucursal.</div>') +
+    '</div>';
+}
+
+function invSetSub(s){ UI.invSub = s; renderInventory(); }
+
+function adjustStockFlow(kind, id, sign){
+  const list = kind === 'retail' ? state.catalog.retailProducts : state.catalog.cabinSupplies;
+  const item = list.find(x => x.id === id);
+  if(!item) return;
+  requestMasterPin((sign > 0 ? 'Entrada Stock: ' : 'Salida/Consumo Stock: ') + item.name, () => {
+    openModal({
+      title: (sign > 0 ? 'Registrar Entrada · ' : 'Registrar Consumo / Merma · ') + item.name,
+      bodyHtml:
+        '<div class="grid">' +
+          '<div><label>Cantidad</label><input type="number" min="1" step="1" id="adjQty" value="1"></div>' +
+          '<div><label>Motivo / Proveedor</label><input id="adjNote" placeholder="' + (sign > 0 ? 'Ej. Compra proveedor' : 'Ej. Consumo en sillón / merma') + '"></div>' +
+        '</div>',
+      footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveStockAdjust(\'' + kind + '\',\'' + esc(id) + '\',' + sign + ')">Aplicar</button>'
+    });
+  });
+}
+function saveStockAdjust(kind, id, sign){
+  const list = kind === 'retail' ? state.catalog.retailProducts : state.catalog.cabinSupplies;
+  const item = list.find(x => x.id === id);
+  if(!item) return;
+  const qty = Math.max(1, Number(document.getElementById('adjQty').value) || 0);
+  const note = document.getElementById('adjNote').value.trim() || 'Ajuste manual';
+  item.stock = Math.max(0, Number(item.stock) + sign * qty);
+  logAudit('STOCK_ADJUST', item.name + ' (' + (sign > 0 ? '+' : '-') + qty + ') | ' + note);
+  saveState();
+  closeModal();
+  renderInventory();
+  toast('Inventario actualizado: ' + item.name + ' (' + item.stock + ')', 'ok');
+}
+
+/* =========================================================================
+   13. CAPA 2 · NÓMINA MASTER & FALTAS (OCULTA DEL DOM SIN PIN MASTER)
+   ========================================================================= */
+function renderMasterGate(container, targetLabel){
+  container.innerHTML =
+    '<div class="lock-screen">' +
+      '<div style="font-size:32px;margin-bottom:8px;">🔒</div>' +
+      '<h3 style="margin:0 0 8px;">Capa 2 Protegida · ' + esc(targetLabel) + '</h3>' +
+      '<p style="font-size:13px;color:var(--muted);margin:0 0 18px;">Los sueldos, comisiones y configuración administrativa están ocultos del DOM para privacidad total en mostrador. Auto-bloqueo tras 60 s.</p>' +
+      '<button class="btn btn-gold btn-block" onclick="unlockMasterPrompt()">Desbloquear con PIN Master</button>' +
+    '</div>';
+}
+
+function unlockMasterPrompt(){
+  requestMasterPin('Acceso a Capa 2 Master', () => {
+    unlockMasterSession();
+    renderCurrentTab();
+    toast('Capa Master desbloqueada (auto-bloqueo en 60 s).', 'ok');
+  });
+}
+
+function calculatePayrollForRange(fromDate, toDate){
+  const cfg = state.payrollConfig;
+  const sales = state.operations.sales.filter(s => s.status !== 'voided' && s.date >= fromDate && s.date <= toDate);
+  const logs = state.hr.attendanceLogs.filter(l => l.date >= fromDate && l.date <= toDate);
+  const absences = state.hr.absenceRecords.filter(a => a.date >= fromDate && a.date <= toDate);
+  const advances = state.hr.payrollAdvances.filter(v => v.date >= fromDate && v.date <= toDate);
+
+  return state.hr.employees.filter(e => e.active).map(emp => {
+    const empLogs = logs.filter(l => l.employeeId === emp.employeeId);
+    const workedDaysSet = new Set(empLogs.filter(l => l.type === 'IN').map(l => l.date));
+    const daysWorked = workedDaysSet.size;
+    const lates = empLogs.filter(l => l.type === 'IN' && l.late).length;
+
+    const empAbs = absences.filter(a => a.employeeId === emp.employeeId);
+    const unjustified = empAbs.filter(a => a.type === 'unjustified').length;
+    const justified = empAbs.filter(a => a.type === 'justified').length;
+
+    const empSales = sales.filter(s => s.barberId === emp.employeeId);
+    let serviceGross = 0, productGross = 0, digitalTips = 0;
+    empSales.forEach(s => {
+      // Proportional discount weight
+      const factor = s.subtotal > 0 ? (s.total / s.subtotal) : 1;
+      s.items.forEach(it => {
+        const lineNet = (it.price * it.qty) * factor;
+        if(it.type === 'service' && it.commissionEligible !== false) serviceGross += lineNet;
+        else if(it.type === 'product') productGross += lineNet;
+      });
+      if(s.tipMethod === 'digital') digitalTips += (Number(s.tip) || 0);
+    });
+
+    const baseDaily = Number(emp.baseSalaryDaily) || 0;
+    let basePay = 0;
+    if(emp.payScheme === 'fixed_salary' || emp.payScheme === 'base_plus_commission'){
+      basePay = daysWorked * baseDaily;
+      if(cfg.absencePolicy === 'deduct_base_day' && unjustified > 0){
+        // Days not worked already excluded; if fixed weekly base wanted, daily model handles absences cleanly
+      }
+    }
+
+    const svcPct = Number(emp.serviceCommissionPct) || 0;
+    const prdPct = Number(emp.productCommissionPct) || 0;
+    const serviceComm = (emp.payScheme === 'chair_rent') ? 0 : (serviceGross * (svcPct / 100));
+    const productComm = productGross * (prdPct / 100);
+    const chairRentDed = (emp.payScheme === 'chair_rent') ? (Number(emp.chairRentWeekly) || 0) : 0;
+
+    const bonusEligible = daysWorked > 0 && unjustified === 0 && lates < (Number(cfg.loseBonusOnLateCount) || 1);
+    const bonus = bonusEligible ? (Number(cfg.punctualityBonusWeekly) || 0) : 0;
+    const tipsOwed = (cfg.digitalTipsPolicy === 'weekly_payroll') ? digitalTips : 0;
+
+    const empAdv = advances.filter(v => v.employeeId === emp.employeeId);
+    const advancesTotal = empAdv.reduce((sum, v) => sum + (Number(v.amount) || 0), 0);
+
+    // If chair_rent, barber keeps their own service revenue minus rent (or net settled); display clearly:
+    const grossEarnings = (emp.payScheme === 'chair_rent')
+      ? (serviceGross + productComm + bonus + tipsOwed)
+      : (basePay + serviceComm + productComm + bonus + tipsOwed);
+    const netPay = grossEarnings - chairRentDed - advancesTotal;
+
+    return {
+      employeeId: emp.employeeId,
+      fullName: emp.fullName,
+      role: emp.role,
+      payScheme: emp.payScheme,
+      daysWorked, lates, unjustified, justified,
+      serviceGross, productGross,
+      basePay, serviceComm, productComm, bonus, tipsOwed, chairRentDed, advancesTotal,
+      netPay
+    };
+  });
+}
+
+function renderPayroll(){
+  const el = document.getElementById('panel-payroll');
+  if(!UI.masterUnlocked){
+    renderMasterGate(el, 'Nómina Master y Control de Faltas');
+    return;
+  }
+
+  const sub = UI.payrollSub;
+  let body = '';
+
+  if(sub === 'calc'){
+    const rows = calculatePayrollForRange(UI.payrollFrom, UI.payrollTo);
+    const totalNet = rows.reduce((s, r) => s + r.netPay, 0);
+    const totalComm = rows.reduce((s, r) => s + r.serviceComm + r.productComm, 0);
+    const totalAdv = rows.reduce((s, r) => s + r.advancesTotal, 0);
+
+    body =
+      '<div class="card">' +
+        '<div class="card-header">' +
+          '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+            '<input type="date" style="width:auto;" value="' + esc(UI.payrollFrom) + '" onchange="payrollSetRange(this.value,null)">' +
+            '<span>a</span>' +
+            '<input type="date" style="width:auto;" value="' + esc(UI.payrollTo) + '" onchange="payrollSetRange(null,this.value)">' +
+          '</div>' +
+          '<button class="btn btn-gold" onclick="savePayrollRun()">Guardar Corrida Semanal</button>' +
+        '</div>' +
+        '<div class="grid grid-3" style="margin-bottom:12px;">' +
+          '<div class="kpi"><div class="kpi-label">Total Neto a Pagar</div><div class="kpi-val gold">' + money(totalNet) + '</div></div>' +
+          '<div class="kpi"><div class="kpi-label">Total Comisiones</div><div class="kpi-val">' + money(totalComm) + '</div></div>' +
+          '<div class="kpi"><div class="kpi-label">Vales / Adelantos Aplicados</div><div class="kpi-val err">-' + money(totalAdv) + '</div></div>' +
+        '</div>' +
+        (rows.length
+          ? '<div class="table-wrap"><table><thead><tr><th>Empleado</th><th>Días / Ret / Faltas</th><th>Base</th><th>Com. Serv.</th><th>Com. Prod.</th><th>Bono + Prop.Dig.</th><th>Vales / Renta</th><th>NETO</th><th>Recibo</th></tr></thead><tbody>' +
+            rows.map(r =>
+              '<tr>' +
+                '<td><b>' + esc(r.fullName) + '</b><br><span style="font-size:11px;color:var(--muted);">' + esc(r.employeeId) + ' · ' + esc(schemeLabel(r.payScheme)) + '</span></td>' +
+                '<td>' + r.daysWorked + 'd / <span style="color:' + (r.lates?'var(--warn)':'var(--muted)') + ';">' + r.lates + 'r</span> / <span style="color:' + (r.unjustified?'var(--err)':'var(--muted)') + ';">' + r.unjustified + 'f</span></td>' +
+                '<td>' + money(r.basePay) + '</td>' +
+                '<td>' + money(r.serviceComm) + '<br><span style="font-size:10px;color:var(--muted);">Vta: ' + money(r.serviceGross) + '</span></td>' +
+                '<td>' + money(r.productComm) + '</td>' +
+                '<td>' + money(r.bonus + r.tipsOwed) + '</td>' +
+                '<td style="color:var(--err);">-' + money(r.advancesTotal + r.chairRentDed) + '</td>' +
+                '<td style="font-weight:900;color:var(--gold);">' + money(r.netPay) + '</td>' +
+                '<td><button class="btn btn-sm btn-ghost" onclick="printPayrollSlip(\'' + esc(r.employeeId) + '\')">80mm</button></td>' +
+              '</tr>'
+            ).join('') + '</tbody></table></div>'
+          : '<div class="empty">Sin empleados activos. Regístralos en Admin Sucursal &rarr; Personal.</div>') +
+      '</div>' +
+      '<div class="card"><div class="card-header"><h3 class="card-title">Corridas de Nómina Guardadas (' + state.hr.payrollRuns.length + ')</h3></div>' +
+        (state.hr.payrollRuns.length
+          ? '<div class="table-wrap"><table><thead><tr><th>Fecha Cierre</th><th>Periodo</th><th>Colaboradores</th><th>Total Neto</th></tr></thead><tbody>' +
+            state.hr.payrollRuns.slice(0,12).map(run =>
+              '<tr><td>' + esc(run.date) + '</td><td>' + esc(run.fromDate) + ' a ' + esc(run.toDate) + '</td><td>' + run.rows.length + '</td><td style="font-weight:800;color:var(--gold);">' + money(run.totalNet) + '</td></tr>'
+            ).join('') + '</tbody></table></div>'
+          : '<div class="empty" style="padding:10px;">Sin corridas guardadas aún.</div>') +
+      '</div>';
+  } else if(sub === 'attendance'){
+    const logs = state.hr.attendanceLogs.slice(0,80);
+    const abs = state.hr.absenceRecords.slice(0,50);
+    body =
+      '<div class="grid grid-2">' +
+        '<div class="card">' +
+          '<div class="card-header"><h3 class="card-title">Registro de Checadas</h3></div>' +
+          (logs.length
+            ? '<div class="table-wrap"><table><thead><tr><th>Fecha/Hora</th><th>Empleado</th><th>Tipo</th><th>Estatus</th></tr></thead><tbody>' +
+              logs.map(l =>
+                '<tr><td>' + esc(l.date) + ' ' + esc(l.time) + '</td><td><b>' + esc(l.employeeId) + '</b> ' + esc(l.employeeName) + '</td><td>' + esc(l.type) + (l.assistedClose ? ' (Asist.)' : '') + '</td>' +
+                '<td>' + (l.late ? '<span class="pill warn">Retardo +' + l.lateMinutes + 'm</span>' : '<span class="pill ok">Normal</span>') + '</td></tr>'
+              ).join('') + '</tbody></table></div>'
+            : '<div class="empty">Sin checadas registradas.</div>') +
+        '</div>' +
+        '<div class="card">' +
+          '<div class="card-header"><h3 class="card-title">Control de Faltas y Permisos</h3><button class="btn btn-sm btn-gold" onclick="openAbsenceModal()">+ Registrar Falta</button></div>' +
+          (abs.length
+            ? '<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Empleado</th><th>Tipo</th><th>Nota</th><th></th></tr></thead><tbody>' +
+              abs.map(a =>
+                '<tr><td>' + esc(a.date) + '</td><td><b>' + esc(a.employeeId) + '</b> ' + esc(a.employeeName) + '</td>' +
+                '<td><span class="pill ' + (a.type==='unjustified'?'err':(a.type==='justified'?'warn':'gold')) + '">' + esc(absenceLabel(a.type)) + '</span></td>' +
+                '<td>' + esc(a.note || '') + '</td>' +
+                '<td><button class="btn btn-sm btn-ghost" onclick="deleteAbsence(\'' + esc(a.id) + '\')">✕</button></td></tr>'
+              ).join('') + '</tbody></table></div>'
+            : '<div class="empty">Sin faltas registradas.</div>') +
+        '</div>' +
+      '</div>';
+  } else {
+    const advs = state.hr.payrollAdvances.slice(0,60);
+    body =
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">Vales y Adelantos de Nómina</h3><button class="btn btn-gold" onclick="openAdvanceModal(\'external\')">+ Nuevo Vale / Adelanto</button></div>' +
+        '<div class="notice"><span>Cada vale indica explícitamente si salió del <b>Cajón en Efectivo</b> (descuenta del corte de caja sin alterar venta neta) o de <b>Pago Externo / Transferencia</b>.</span></div>' +
+        (advs.length
+          ? '<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Empleado</th><th>Monto</th><th>Origen</th><th>Nota</th></tr></thead><tbody>' +
+            advs.map(v =>
+              '<tr><td>' + esc(v.date) + '</td><td><b>' + esc(v.employeeId) + '</b> ' + esc(v.employeeName) + '</td><td style="font-weight:800;color:var(--err);">-' + money(v.amount) + '</td>' +
+              '<td>' + (v.source === 'drawer_cash' ? '<span class="pill warn">Cajón Efectivo</span>' : '<span class="pill gold">Externo / Transf.</span>') + '</td>' +
+              '<td>' + esc(v.note || '') + '</td></tr>'
+            ).join('') + '</tbody></table></div>'
+          : '<div class="empty">Sin vales ni adelantos registrados.</div>') +
+      '</div>';
+  }
+
+  el.innerHTML =
+    '<div class="subtabs">' +
+      '<button class="subtab' + (sub === 'calc' ? ' active' : '') + '" onclick="payrollSetSub(\'calc\')">Cálculo Semanal y Recibos</button>' +
+      '<button class="subtab' + (sub === 'attendance' ? ' active' : '') + '" onclick="payrollSetSub(\'attendance\')">Checadas y Faltas</button>' +
+      '<button class="subtab' + (sub === 'advances' ? ' active' : '') + '" onclick="payrollSetSub(\'advances\')">Vales y Adelantos</button>' +
+    '</div>' + body;
+}
+
+function payrollSetSub(s){ UI.payrollSub = s; renderPayroll(); }
+function payrollSetRange(f, t){
+  if(f) UI.payrollFrom = f;
+  if(t) UI.payrollTo = t;
+  renderPayroll();
+}
+function schemeLabel(s){
+  return {commission:'Comisión %',base_plus_commission:'Base + Comisión',chair_rent:'Renta de Silla',fixed_salary:'Sueldo Fijo'}[s] || s;
+}
+function absenceLabel(t){
+  return {unjustified:'Falta Injustificada',justified:'Falta Justificada',permit:'Permiso',rest:'Descanso'}[t] || t;
+}
+
+function openAbsenceModal(){
+  const emps = state.hr.employees.filter(e => e.active);
+  openModal({
+    title: 'Registrar Falta / Permiso / Descanso',
+    bodyHtml:
+      '<div class="grid">' +
+        '<div><label>Empleado</label><select id="abEmp">' + emps.map(e => '<option value="' + esc(e.employeeId) + '">' + esc(e.employeeId) + ' · ' + esc(e.fullName) + '</option>').join('') + '</select></div>' +
+        '<div><label>Fecha</label><input type="date" id="abDate" value="' + esc(todayStr()) + '"></div>' +
+        '<div><label>Clasificación</label><select id="abType"><option value="unjustified">Falta Injustificada</option><option value="justified">Falta Justificada</option><option value="permit">Permiso</option><option value="rest">Descanso</option></select></div>' +
+        '<div><label>Motivo / Nota</label><input id="abNote" placeholder="Ej. Aviso previo / receta médica"></div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveAbsence()">Guardar</button>'
+  });
+}
+function saveAbsence(){
+  const eid = document.getElementById('abEmp').value;
+  const emp = state.hr.employees.find(e => e.employeeId === eid);
+  if(!emp){ toast('Selecciona empleado.', 'err'); return; }
+  state.hr.absenceRecords.unshift({
+    id: uid('ABS'),
+    employeeId: emp.employeeId,
+    employeeName: emp.fullName,
+    date: document.getElementById('abDate').value || todayStr(),
+    type: document.getElementById('abType').value,
+    note: document.getElementById('abNote').value.trim(),
+    at: nowIso()
+  });
+  logAudit('ABSENCE_MANUAL', emp.employeeId + ' | ' + document.getElementById('abType').value);
+  saveState();
+  closeModal();
+  renderPayroll();
+  toast('Registro de ausencia guardado.', 'ok');
+}
+function deleteAbsence(id){
+  state.hr.absenceRecords = state.hr.absenceRecords.filter(a => a.id !== id);
+  saveState();
+  renderPayroll();
+}
+
+function openAdvanceModal(defaultSource){
+  const run = () => {
+    const emps = state.hr.employees.filter(e => e.active);
+    if(!emps.length){ toast('Da de alta empleados primero en Admin.', 'warn'); return; }
+    openModal({
+      title: 'Registrar Vale / Adelanto de Nómina',
+      bodyHtml:
+        '<div class="grid">' +
+          '<div><label>Empleado</label><select id="advEmp">' + emps.map(e => '<option value="' + esc(e.employeeId) + '">' + esc(e.employeeId) + ' · ' + esc(e.fullName) + '</option>').join('') + '</select></div>' +
+          '<div><label>Monto ($ MXN)</label><input type="number" min="1" step="1" id="advAmt"></div>' +
+          '<div><label>Origen del Dinero (Blindaje de Caja)</label>' +
+            '<select id="advSource">' +
+              '<option value="drawer_cash"' + (defaultSource === 'drawer_cash' ? ' selected' : '') + '>Efectivo del Cajón (descuenta en Corte de Caja)</option>' +
+              '<option value="external"' + (defaultSource === 'external' ? ' selected' : '') + '>Pago Externo / Transferencia (NO toca el cajón)</option>' +
+            '</select>' +
+          '</div>' +
+          '<div><label>Nota / Concepto</label><input id="advNote" placeholder="Ej. Adelanto media semana"></div>' +
+        '</div>',
+      footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveAdvance()">Registrar Vale</button>'
+    });
+  };
+  if(UI.masterUnlocked) run();
+  else requestMasterPin('Registrar Vale / Adelanto de Nómina', run);
+}
+function saveAdvance(){
+  const eid = document.getElementById('advEmp').value;
+  const emp = state.hr.employees.find(e => e.employeeId === eid);
+  const amt = Math.max(0, Number(document.getElementById('advAmt').value) || 0);
+  const src = document.getElementById('advSource').value;
+  const note = document.getElementById('advNote').value.trim() || 'Adelanto de nómina';
+  if(!emp || amt <= 0){ toast('Selecciona empleado y monto válido.', 'err'); return; }
+
+  const sess = getActiveCashSession();
+  if(src === 'drawer_cash' && !sess){
+    toast('Para sacar efectivo del cajón debes tener una Caja Abierta.', 'err');
+    return;
+  }
+
+  const advId = uid('ADV');
+  state.hr.payrollAdvances.unshift({
+    id: advId,
+    employeeId: emp.employeeId,
+    employeeName: emp.fullName,
+    date: todayStr(),
+    time: nowTimeStr(),
+    amount: amt,
+    source: src,
+    note: note,
+    at: nowIso()
+  });
+
+  if(src === 'drawer_cash' && sess){
+    state.operations.cashMovements.unshift({
+      id: uid('MOV'),
+      cashSessionId: sess.id,
+      date: todayStr(),
+      time: nowTimeStr(),
+      at: nowIso(),
+      type: 'payroll_advance',
+      amount: amt,
+      note: 'Vale ' + emp.employeeId + ' (' + emp.fullName + '): ' + note,
+      advanceId: advId
+    });
+  }
+  logAudit('PAYROLL_ADVANCE', emp.employeeId + ' | ' + money(amt) + ' | ' + src);
+  saveState();
+  closeModal();
+  renderCurrentTab();
+  toast('Vale registrado y enlazado a nómina.', 'ok');
+}
+
+function savePayrollRun(){
+  const rows = calculatePayrollForRange(UI.payrollFrom, UI.payrollTo);
+  if(!rows.length){ toast('No hay empleados para guardar corrida.', 'warn'); return; }
+  const totalNet = rows.reduce((s, r) => s + r.netPay, 0);
+  state.hr.payrollRuns.unshift({
+    id: uid('PAY'),
+    date: todayStr(),
+    at: nowIso(),
+    fromDate: UI.payrollFrom,
+    toDate: UI.payrollTo,
+    totalNet: totalNet,
+    rows: rows
+  });
+  logAudit('PAYROLL_RUN_SAVED', UI.payrollFrom + ' a ' + UI.payrollTo + ' | Total: ' + money(totalNet));
+  saveState();
+  renderPayroll();
+  toast('Corrida de nómina guardada en historial.', 'ok');
+}
+
+function printPayrollSlip(empId){
+  const rows = calculatePayrollForRange(UI.payrollFrom, UI.payrollTo);
+  const r = rows.find(x => x.employeeId === empId);
+  if(!r) return;
+  const html =
+    '<h2>COMPROBANTE INTERNO NÓMINA</h2>' +
+    '<div class="p-center">' + esc(state.branch.name) + '</div>' +
+    '<div class="p-center">Periodo: ' + esc(UI.payrollFrom) + ' a ' + esc(UI.payrollTo) + '</div>' +
+    '<div class="p-line"></div>' +
+    '<div class="p-row"><span>ID Empleado:</span><span class="p-bold">' + esc(r.employeeId) + '</span></div>' +
+    '<div class="p-row"><span>Nombre:</span><span>' + esc(r.fullName) + '</span></div>' +
+    '<div class="p-row"><span>Esquema:</span><span>' + esc(schemeLabel(r.payScheme)) + '</span></div>' +
+    '<div class="p-row"><span>Días / Ret / Faltas:</span><span>' + r.daysWorked + ' / ' + r.lates + ' / ' + r.unjustified + '</span></div>' +
+    '<div class="p-line"></div>' +
+    '<div class="p-row"><span>Sueldo Base:</span><span>' + money(r.basePay) + '</span></div>' +
+    '<div class="p-row"><span>Comisión Servicios:</span><span>' + money(r.serviceComm) + '</span></div>' +
+    '<div class="p-row"><span>Comisión Productos:</span><span>' + money(r.productComm) + '</span></div>' +
+    '<div class="p-row"><span>Bono Puntualidad:</span><span>' + money(r.bonus) + '</span></div>' +
+    '<div class="p-row"><span>Propinas Digitales:</span><span>' + money(r.tipsOwed) + '</span></div>' +
+    (r.chairRentDed > 0 ? '<div class="p-row"><span>- Renta de Silla:</span><span>-' + money(r.chairRentDed) + '</span></div>' : '') +
+    '<div class="p-row"><span>- Vales / Adelantos:</span><span>-' + money(r.advancesTotal) + '</span></div>' +
+    '<div class="p-line"></div>' +
+    '<div class="p-row p-bold"><span>NETO A RECIBIR:</span><span>' + money(r.netPay) + '</span></div>' +
+    '<div class="p-line"></div>' +
+    '<div class="p-center" style="margin-top:16px;">__________________________<br>Firma de Conformidad</div>' +
+    '<div class="p-center" style="margin-top:8px;font-size:9px;">DOCUMENTO INTERNO DE CONTROL · NO ES CFDI</div>';
+  triggerPrint80mm(html);
+}
+
+/* =========================================================================
+   14. CAPA 2 · APARTADO ADMINISTRATIVO MASTER (CAPTURA 100% MANUAL)
+   ========================================================================= */
+function renderAdmin(){
+  const el = document.getElementById('panel-admin');
+  if(!UI.masterUnlocked){
+    renderMasterGate(el, 'Apartado Administrativo de Sucursal');
+    return;
+  }
+  const sub = UI.adminSub;
+  let body = '';
+
+  if(sub === 'branch'){
+    const b = state.branch;
+    body =
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">Datos de Sucursal y Horarios Reales</h3></div>' +
+        '<div class="grid grid-2">' +
+          '<div><label>Código Sucursal (branchId)</label><input id="admBId" value="' + esc(b.branchId) + '"></div>' +
+          '<div><label>Prefijo # Empleado Automático</label><input id="admBPref" value="' + esc(b.employeePrefix) + '"></div>' +
+          '<div><label>Nombre de Sucursal</label><input id="admBName" value="' + esc(b.name) + '"></div>' +
+          '<div><label>Teléfono / WhatsApp</label><input id="admBPhone" value="' + esc(b.phone || '') + '"></div>' +
+          '<div style="grid-column:1/-1;"><label>Dirección Exacta</label><input id="admBAddr" value="' + esc(b.address || '') + '"></div>' +
+          '<div><label>Encabezado Confirmación WhatsApp</label><input id="admBWa" value="' + esc(b.whatsappConfirmationHeader || '') + '"></div>' +
+          '<div><label>Número de Sillones</label><input type="number" min="0" id="admBChairs" value="' + Number(b.chairsCount || 0) + '"></div>' +
+        '</div>' +
+        '<h4 style="margin:16px 0 8px;font-size:13px;color:var(--gold);">Horario de Operación (base para Agenda y Retardos)</h4>' +
+        '<div class="table-wrap"><table><thead><tr><th>Día</th><th>Abre</th><th>Cierra</th><th>Cerrado</th></tr></thead><tbody>' +
+          ['mon','tue','wed','thu','fri','sat','sun'].map(dk => {
+            const sc = b.schedule[dk] || {open:'',close:'',closed:false};
+            return '<tr><td><b>' + DAY_LABELS[dk] + '</b></td>' +
+              '<td><input type="time" id="schO_' + dk + '" value="' + esc(sc.open || '') + '"></td>' +
+              '<td><input type="time" id="schC_' + dk + '" value="' + esc(sc.close || '') + '"></td>' +
+              '<td><input type="checkbox" style="width:auto;" id="schX_' + dk + '"' + (sc.closed ? ' checked' : '') + '></td></tr>';
+          }).join('') +
+        '</tbody></table></div>' +
+        '<button class="btn btn-gold" style="margin-top:12px;" onclick="saveAdminBranch()">Guardar Sucursal y Horarios</button>' +
+      '</div>';
+  }
+  else if(sub === 'staff'){
+    const emps = state.hr.employees;
+    body =
+      '<div class="card">' +
+        '<div class="card-header">' +
+          '<h3 class="card-title">Personal y Generador de # Empleado (' + emps.length + ')</h3>' +
+          '<button class="btn btn-gold" onclick="openEmployeeModal()">+ Alta de Empleado (' + esc(nextEmployeePreview()) + ')</button>' +
+        '</div>' +
+        (emps.length
+          ? '<div class="table-wrap"><table><thead><tr><th># Empleado</th><th>Nombre / Rol</th><th>Sillón</th><th>Esquema de Pago</th><th>Tarifas</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>' +
+            emps.map(e =>
+              '<tr>' +
+                '<td style="font-weight:900;color:var(--gold);">' + esc(e.employeeId) + '</td>' +
+                '<td><b>' + esc(e.fullName) + '</b><br><span style="font-size:11px;color:var(--muted);">' + esc(e.role) + '</span></td>' +
+                '<td>' + (e.chairNumber ? '#' + e.chairNumber : '—') + '</td>' +
+                '<td>' + esc(schemeLabel(e.payScheme)) + '</td>' +
+                '<td style="font-size:12px;">Base: ' + money(e.baseSalaryDaily) + '/d<br>Serv: ' + (e.serviceCommissionPct||0) + '% · Prod: ' + (e.productCommissionPct||0) + '%' + (e.chairRentWeekly ? '<br>Renta: ' + money(e.chairRentWeekly) + '/sem' : '') + '</td>' +
+                '<td><span class="pill ' + (e.active ? 'ok' : 'err') + '">' + (e.active ? 'Activo' : 'Baja') + '</span></td>' +
+                '<td style="white-space:nowrap;">' +
+                  '<button class="btn btn-sm btn-ghost" onclick="openEmployeeModal(\'' + esc(e.employeeId) + '\')">Editar</button> ' +
+                  '<button class="btn btn-sm btn-ghost" onclick="toggleEmpActive(\'' + esc(e.employeeId) + '\')">' + (e.active ? 'Desactivar' : 'Reactivar') + '</button>' +
+                '</td>' +
+              '</tr>'
+            ).join('') + '</tbody></table></div>'
+          : '<div class="empty">Aún no has capturado personal. Haz clic en <b>+ Alta de Empleado</b> para generar automáticamente el # de Empleado y su NIP SHA-256.</div>') +
+      '</div>';
+  }
+  else if(sub === 'services'){
+    const list = state.catalog.services;
+    body =
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">Catálogo de Servicios (' + list.length + ')</h3><button class="btn btn-gold" onclick="openServiceModal()">+ Nuevo Servicio</button></div>' +
+        (list.length
+          ? '<div class="table-wrap"><table><thead><tr><th>Servicio</th><th>Categoría</th><th>Precio</th><th>Duración</th><th>Comisionable</th><th>Estado</th><th></th></tr></thead><tbody>' +
+            list.map(s =>
+              '<tr><td><b>' + esc(s.name) + '</b></td><td>' + esc(s.category) + '</td><td style="font-weight:800;color:var(--gold);">' + money(s.price) + '</td><td>' + (s.durationMin||30) + ' min</td><td>' + (s.commissionEligible!==false?'Sí':'No') + '</td><td><span class="pill ' + (s.active?'ok':'err') + '">' + (s.active?'Activo':'Oculto') + '</span></td>' +
+              '<td><button class="btn btn-sm btn-ghost" onclick="openServiceModal(\'' + esc(s.id) + '\')">Editar</button> <button class="btn btn-sm btn-err" onclick="deleteCatalogItem(\'services\',\'' + esc(s.id) + '\')">✕</button></td></tr>'
+            ).join('') + '</tbody></table></div>'
+          : '<div class="empty">Sin servicios capturados. Agrega tus cortes, barbas y combos reales.</div>') +
+      '</div>';
+  }
+  else if(sub === 'products'){
+    const list = state.catalog.retailProducts;
+    body =
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">Productos de Reventa (' + list.length + ')</h3><button class="btn btn-gold" onclick="openProductModal()">+ Nuevo Producto</button></div>' +
+        (list.length
+          ? '<div class="table-wrap"><table><thead><tr><th>Producto</th><th>SKU</th><th>Categoría</th><th>Costo</th><th>Venta</th><th>Stock / Mín</th><th></th></tr></thead><tbody>' +
+            list.map(p =>
+              '<tr><td><b>' + esc(p.name) + '</b></td><td>' + esc(p.sku || '—') + '</td><td>' + esc(p.category) + '</td><td>' + money(p.cost) + '</td><td style="font-weight:800;color:var(--gold);">' + money(p.price) + '</td><td>' + Number(p.stock) + ' / ' + Number(p.minStock||0) + '</td>' +
+              '<td><button class="btn btn-sm btn-ghost" onclick="openProductModal(\'' + esc(p.id) + '\')">Editar</button> <button class="btn btn-sm btn-err" onclick="deleteCatalogItem(\'retailProducts\',\'' + esc(p.id) + '\')">✕</button></td></tr>'
+            ).join('') + '</tbody></table></div>'
+          : '<div class="empty">Sin productos de reventa (pomadas, aceites, shampoos). Agrégalos aquí.</div>') +
+      '</div>';
+  }
+  else if(sub === 'supplies'){
+    const list = state.catalog.cabinSupplies;
+    body =
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">Insumos Internos de Sillón (' + list.length + ')</h3><button class="btn btn-gold" onclick="openSupplyModal()">+ Nuevo Insumo</button></div>' +
+        (list.length
+          ? '<div class="table-wrap"><table><thead><tr><th>Insumo</th><th>Categoría</th><th>Unidad</th><th>Costo Unit.</th><th>Stock / Mín</th><th></th></tr></thead><tbody>' +
+            list.map(i =>
+              '<tr><td><b>' + esc(i.name) + '</b></td><td>' + esc(i.category) + '</td><td>' + esc(i.unit) + '</td><td>' + money(i.unitCost) + '</td><td>' + Number(i.stock) + ' / ' + Number(i.minStock||0) + '</td>' +
+              '<td><button class="btn btn-sm btn-ghost" onclick="openSupplyModal(\'' + esc(i.id) + '\')">Editar</button> <button class="btn btn-sm btn-err" onclick="deleteCatalogItem(\'cabinSupplies\',\'' + esc(i.id) + '\')">✕</button></td></tr>'
+            ).join('') + '</tbody></table></div>'
+          : '<div class="empty">Sin insumos de sillón (navajas, talco, alcohol, capas). Agrégalos aquí.</div>') +
+      '</div>';
+  }
+  else if(sub === 'rules'){
+    const c = state.payrollConfig;
+    body =
+      '<div class="card">' +
+        '<div class="card-header"><h3 class="card-title">Reglas de Nómina, Checador y Propinas</h3></div>' +
+        '<div class="grid grid-3">' +
+          '<div><label>Tolerancia de Retardo (min)</label><input type="number" min="0" id="rcTol" value="' + Number(c.lateToleranceMinutes||0) + '"></div>' +
+          '<div><label>Bloqueo Doble Checada (min)</label><input type="number" min="1" id="rcBlk" value="' + Number(c.doublePunchBlockMinutes||2) + '"></div>' +
+          '<div><label>Auto-bloqueo Master (seg)</label><input type="number" min="15" id="rcLock" value="' + Number(state.security.payrollAutoLockSeconds||60) + '"></div>' +
+          '<div><label>Bono Puntualidad Semanal ($)</label><input type="number" min="0" id="rcBonus" value="' + Number(c.punctualityBonusWeekly||0) + '"></div>' +
+          '<div><label>Pierde Bono con # Retardos</label><input type="number" min="1" id="rcLateMax" value="' + Number(c.loseBonusOnLateCount||1) + '"></div>' +
+          '<div><label>Esquema por Defecto</label><select id="rcScheme">' +
+            [['commission','Comisión %'],['base_plus_commission','Base + Comisión'],['chair_rent','Renta de Silla'],['fixed_salary','Sueldo Fijo']].map(o =>
+              '<option value="' + o[0] + '"' + (c.defaultScheme === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'
+            ).join('') +
+          '</select></div>' +
+          '<div><label>% Comisión Servicios Default</label><input type="number" min="0" max="100" id="rcSvcPct" value="' + Number(c.defaultServiceCommissionPct||0) + '"></div>' +
+          '<div><label>% Comisión Productos Default</label><input type="number" min="0" max="100" id="rcPrdPct" value="' + Number(c.defaultProductCommissionPct||0) + '"></div>' +
+          '<div><label>Renta Silla Semanal Default ($)</label><input type="number" min="0" id="rcRent" value="' + Number(c.defaultChairRentWeekly||0) + '"></div>' +
+          '<div><label>Política de Propinas Digitales</label><select id="rcTips">' +
+            '<option value="weekly_payroll"' + (c.digitalTipsPolicy==='weekly_payroll'?' selected':'') + '>Se suman a Nómina Semanal</option>' +
+            '<option value="same_day_cash"' + (c.digitalTipsPolicy==='same_day_cash'?' selected':'') + '>Se entregan el mismo día</option>' +
+          '</select></div>' +
+          '<div><label>Anticipo en Citas ($ default)</label><input type="number" min="0" id="rcDep" value="' + Number(c.defaultDepositAmount||0) + '"></div>' +
+          '<div style="display:flex;align-items:flex-end;"><label class="chk-pill"><input type="checkbox" id="rcDepReq"' + (c.appointmentDepositRequired?' checked':'') + '> Sugerir anticipo en citas</label></div>' +
+        '</div>' +
+        '<button class="btn btn-gold" style="margin-top:14px;" onclick="savePayrollRules()">Guardar Reglas Operativas</button>' +
+      '</div>';
+  }
+  else {
+    // Security, Backups, Multi-branch Consolidator & Audit Log
+    body =
+      '<div class="grid grid-2">' +
+        '<div class="card">' +
+          '<h3 class="card-title" style="margin-bottom:10px;">Seguridad y Respaldos (.json)</h3>' +
+          '<div style="display:flex;flex-direction:column;gap:8px;">' +
+            '<button class="btn btn-gold" onclick="exportBackupJson()">Exportar Respaldo Completo (.json)</button>' +
+            '<button class="btn btn-ghost" onclick="document.getElementById(\'admImportFile\').click()">Importar Semilla o Respaldo (.json)</button>' +
+            '<input type="file" id="admImportFile" accept=".json" style="display:none;" onchange="importBackupInAdmin(this.files[0])">' +
+            '<button class="btn btn-warn" onclick="openChangeMasterPinModal()">Cambiar PIN Master</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="card">' +
+          '<h3 class="card-title" style="margin-bottom:10px;">Consolidado Multi-Sucursal ($0 · Solo Lectura)</h3>' +
+          '<div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Selecciona los archivos .json de <b>2 o más sucursales</b> juntos para comparar ventas, comisiones, asistencias y nómina sin alterar esta sucursal.</div>' +
+          '<button class="btn btn-gold btn-block" onclick="document.getElementById(\'multiFilesInput\').click()">Cargar Respaldos de Sucursales (.json)</button>' +
+          '<input type="file" id="multiFilesInput" accept=".json" multiple style="display:none;" onchange="handleConsolidateFiles(this.files)">' +
+        '</div>' +
+      '</div>' +
+      (UI.consolidateBranches.length ? renderConsolidateTable() : '') +
+      '<div class="card"><div class="card-header"><h3 class="card-title">Bitácora de Auditoría Anti-Fugas (' + state.operations.auditLog.length + ')</h3></div>' +
+        (state.operations.auditLog.length
+          ? '<div class="table-wrap" style="max-height:280px;overflow-y:auto;"><table><thead><tr><th>Fecha / Hora</th><th>Evento</th><th>Detalle</th></tr></thead><tbody>' +
+            state.operations.auditLog.slice(0,80).map(a =>
+              '<tr><td style="white-space:nowrap;">' + esc(a.date) + ' ' + esc(a.time) + '</td><td><span class="pill gold">' + esc(a.action) + '</span></td><td>' + esc(a.detail) + '</td></tr>'
+            ).join('') + '</tbody></table></div>'
+          : '<div class="empty">Sin eventos en bitácora.</div>') +
+      '</div>';
+  }
+
+  el.innerHTML =
+    '<div class="subtabs">' +
+      '<button class="subtab' + (sub==='branch'?' active':'') + '" onclick="adminSetSub(\'branch\')">Sucursal y Horarios</button>' +
+      '<button class="subtab' + (sub==='staff'?' active':'') + '" onclick="adminSetSub(\'staff\')">Personal (# Empleado)</button>' +
+      '<button class="subtab' + (sub==='services'?' active':'') + '" onclick="adminSetSub(\'services\')">Servicios</button>' +
+      '<button class="subtab' + (sub==='products'?' active':'') + '" onclick="adminSetSub(\'products\')">Reventa</button>' +
+      '<button class="subtab' + (sub==='supplies'?' active':'') + '" onclick="adminSetSub(\'supplies\')">Insumos Sillón</button>' +
+      '<button class="subtab' + (sub==='rules'?' active':'') + '" onclick="adminSetSub(\'rules\')">Reglas Nómina</button>' +
+      '<button class="subtab' + (sub==='security'?' active':'') + '" onclick="adminSetSub(\'security\')">Respaldos, Bitácora y Multi-Sede</button>' +
+    '</div>' + body;
+}
+
+function adminSetSub(s){ UI.adminSub = s; renderAdmin(); }
+
+function nextEmployeePreview(){
+  const pref = state.branch.employeePrefix || ((state.branch.branchId || 'EMP') + '-');
+  const seq = state.branch.nextEmployeeSeq || (state.hr.employees.length + 1);
+  return pref + String(seq).padStart(3, '0');
+}
+
+function saveAdminBranch(){
+  state.branch.branchId = document.getElementById('admBId').value.trim().toUpperCase() || state.branch.branchId;
+  state.branch.employeePrefix = document.getElementById('admBPref').value.trim().toUpperCase() || (state.branch.branchId + '-');
+  state.branch.name = document.getElementById('admBName').value.trim();
+  state.branch.phone = document.getElementById('admBPhone').value.trim();
+  state.branch.address = document.getElementById('admBAddr').value.trim();
+  state.branch.whatsappConfirmationHeader = document.getElementById('admBWa').value.trim() || (state.branch.name + ' | ' + state.branch.address);
+  state.branch.chairsCount = Math.max(0, Number(document.getElementById('admBChairs').value) || 0);
+  ['mon','tue','wed','thu','fri','sat','sun'].forEach(dk => {
+    state.branch.schedule[dk] = {
+      open: document.getElementById('schO_' + dk).value,
+      close: document.getElementById('schC_' + dk).value,
+      closed: document.getElementById('schX_' + dk).checked
+    };
+  });
+  logAudit('BRANCH_UPDATED', state.branch.branchId + ' · ' + state.branch.name);
+  saveState();
+  refreshHeader();
+  toast('Datos de sucursal y horarios actualizados.', 'ok');
+}
+
+function openEmployeeModal(editEmpId){
+  const e = editEmpId ? state.hr.employees.find(x => x.employeeId === editEmpId) : null;
+  const cfg = state.payrollConfig;
+  const workDays = e ? (e.workDays || []) : ['mon','tue','wed','thu','fri','sat'];
+  openModal({
+    wide: true,
+    title: e ? ('Editar Colaborador · ' + e.employeeId) : ('Alta de Colaborador · ' + nextEmployeePreview()),
+    bodyHtml:
+      '<div class="grid grid-2">' +
+        '<div><label>Nombre Completo</label><input id="empName" value="' + esc(e ? e.fullName : '') + '" placeholder="Ej. Juan Pérez"></div>' +
+        '<div><label>Rol</label><select id="empRole">' +
+          [['barbero','Barbero'],['recepcion','Recepción'],['encargado','Encargado'],['master','Gerente / Master']].map(r =>
+            '<option value="' + r[0] + '"' + ((e ? e.role : 'barbero') === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'
+          ).join('') +
+        '</select></div>' +
+        '<div><label>Número de Sillón (opcional)</label><input type="number" min="0" id="empChair" value="' + Number(e ? (e.chairNumber||0) : 0) + '"></div>' +
+        '<div><label>NIP Personal Checador (4–6 dígitos)' + (e ? ' · dejar vacío para conservar' : '') + '</label><input type="password" inputmode="numeric" maxlength="6" id="empPin" placeholder="' + (e ? 'Sin cambios' : 'Ej. 1234') + '"></div>' +
+        '<div><label>Esquema de Pago</label><select id="empScheme">' +
+          [['commission','Comisión %'],['base_plus_commission','Sueldo Base + Comisión'],['chair_rent','Renta de Silla'],['fixed_salary','Sueldo Fijo']].map(o =>
+            '<option value="' + o[0] + '"' + ((e ? e.payScheme : cfg.defaultScheme) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'
+          ).join('') +
+        '</select></div>' +
+        '<div><label>Sueldo Base Diario ($ MXN)</label><input type="number" min="0" step="1" id="empBase" value="' + Number(e ? e.baseSalaryDaily : 0) + '"></div>' +
+        '<div><label>% Comisión Servicios</label><input type="number" min="0" max="100" step="0.5" id="empSvcPct" value="' + Number(e ? e.serviceCommissionPct : (cfg.defaultServiceCommissionPct||0)) + '"></div>' +
+        '<div><label>% Comisión Productos Reventa</label><input type="number" min="0" max="100" step="0.5" id="empPrdPct" value="' + Number(e ? e.productCommissionPct : (cfg.defaultProductCommissionPct||0)) + '"></div>' +
+        '<div><label>Renta Semanal de Silla ($ si aplica)</label><input type="number" min="0" step="1" id="empRent" value="' + Number(e ? e.chairRentWeekly : (cfg.defaultChairRentWeekly||0)) + '"></div>' +
+        '<div><label>Hora Entrada Personalizada (opcional)</label><input type="time" id="empStart" value="' + esc(e ? (e.customStartTime||'') : '') + '"></div>' +
+        '<div style="grid-column:1/-1;"><label>Días Laborales (para detección de faltas)</label><div class="chk-group">' +
+          ['mon','tue','wed','thu','fri','sat','sun'].map(dk =>
+            '<label class="chk-pill"><input type="checkbox" class="emp-wd" value="' + dk + '"' + (workDays.includes(dk) ? ' checked' : '') + '> ' + DAY_LABELS[dk].slice(0,3) + '</label>'
+          ).join('') +
+        '</div></div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveEmployee(\'' + esc(editEmpId || '') + '\')">Guardar Colaborador</button>'
+  });
+}
+
+function saveEmployee(editEmpId){
+  const fullName = document.getElementById('empName').value.trim();
+  const pin = document.getElementById('empPin').value.trim();
+  if(!fullName){ toast('Ingresa el nombre completo.', 'err'); return; }
+  if(!editEmpId && !/^\d{4,6}$/.test(pin)){
+    toast('Asigna un NIP de 4 a 6 dígitos para el checador.', 'err'); return;
+  }
+  if(editEmpId && pin && !/^\d{4,6}$/.test(pin)){
+    toast('El nuevo NIP debe tener 4 a 6 dígitos.', 'err'); return;
+  }
+  const workDays = Array.from(document.querySelectorAll('.emp-wd:checked')).map(c => c.value);
+  const payload = {
+    fullName: fullName,
+    role: document.getElementById('empRole').value,
+    chairNumber: Number(document.getElementById('empChair').value) || 0,
+    payScheme: document.getElementById('empScheme').value,
+    baseSalaryDaily: Math.max(0, Number(document.getElementById('empBase').value) || 0),
+    serviceCommissionPct: Math.max(0, Math.min(100, Number(document.getElementById('empSvcPct').value) || 0)),
+    productCommissionPct: Math.max(0, Math.min(100, Number(document.getElementById('empPrdPct').value) || 0)),
+    chairRentWeekly: Math.max(0, Number(document.getElementById('empRent').value) || 0),
+    customStartTime: document.getElementById('empStart').value,
+    workDays: workDays
+  };
+
+  if(editEmpId){
+    const emp = state.hr.employees.find(x => x.employeeId === editEmpId);
+    if(emp){
+      Object.assign(emp, payload);
+      if(pin) emp.pinHash = sha256(pin);
+      logAudit('EMP_UPDATED', emp.employeeId + ' · ' + emp.fullName);
+    }
+  } else {
+    const empId = nextEmployeePreview();
+    state.branch.nextEmployeeSeq = (state.branch.nextEmployeeSeq || 1) + 1;
+    state.hr.employees.push(Object.assign({
+      employeeId: empId,
+      active: true,
+      pinHash: sha256(pin),
+      hiredAt: todayStr()
+    }, payload));
+    logAudit('EMP_CREATED', empId + ' · ' + fullName);
+  }
+  saveState();
+  closeModal();
+  renderAdmin();
+  toast('Colaborador guardado.', 'ok');
+}
+
+function toggleEmpActive(empId){
+  const emp = state.hr.employees.find(x => x.employeeId === empId);
+  if(!emp) return;
+  emp.active = !emp.active;
+  logAudit('EMP_STATUS', emp.employeeId + ' -> ' + (emp.active ? 'ACTIVO' : 'BAJA'));
+  saveState();
+  renderAdmin();
+}
+
+function openServiceModal(editId){
+  const s = editId ? state.catalog.services.find(x => x.id === editId) : null;
+  openModal({
+    title: s ? 'Editar Servicio' : 'Nuevo Servicio',
+    bodyHtml:
+      '<div class="grid grid-2">' +
+        '<div style="grid-column:1/-1;"><label>Nombre del Servicio</label><input id="svName" value="' + esc(s ? s.name : '') + '" placeholder="Ej. Corte Clásico / Fade"></div>' +
+        '<div><label>Categoría</label><select id="svCat">' +
+          state.catalog.serviceCategories.map(c => '<option value="' + esc(c) + '"' + (s && s.category===c?' selected':'') + '>' + esc(c) + '</option>').join('') +
+        '</select></div>' +
+        '<div><label>Precio ($ MXN)</label><input type="number" min="0" step="1" id="svPrice" value="' + Number(s ? s.price : 0) + '"></div>' +
+        '<div><label>Duración (minutos)</label><input type="number" min="5" step="5" id="svDur" value="' + Number(s ? s.durationMin : 30) + '"></div>' +
+        '<div style="display:flex;align-items:flex-end;"><label class="chk-pill"><input type="checkbox" id="svComm"' + (!s || s.commissionEligible!==false ? ' checked' : '') + '> Genera comisión</label></div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveService(\'' + esc(editId || '') + '\')">Guardar Servicio</button>'
+  });
+}
+function saveService(editId){
+  const name = document.getElementById('svName').value.trim();
+  if(!name){ toast('Escribe el nombre del servicio.', 'err'); return; }
+  const data = {
+    name: name,
+    category: document.getElementById('svCat').value,
+    price: Math.max(0, Number(document.getElementById('svPrice').value) || 0),
+    durationMin: Math.max(5, Number(document.getElementById('svDur').value) || 30),
+    commissionEligible: document.getElementById('svComm').checked,
+    active: true
+  };
+  if(editId){
+    const s = state.catalog.services.find(x => x.id === editId);
+    if(s) Object.assign(s, data);
+  } else {
+    state.catalog.services.push(Object.assign({id: uid('SRV')}, data));
+  }
+  saveState();
+  closeModal();
+  renderAdmin();
+  toast('Servicio guardado.', 'ok');
+}
+
+function openProductModal(editId){
+  const p = editId ? state.catalog.retailProducts.find(x => x.id === editId) : null;
+  openModal({
+    title: p ? 'Editar Producto de Reventa' : 'Nuevo Producto de Reventa',
+    bodyHtml:
+      '<div class="grid grid-2">' +
+        '<div style="grid-column:1/-1;"><label>Nombre del Producto</label><input id="prName" value="' + esc(p ? p.name : '') + '" placeholder="Ej. Pomada Mate 100g"></div>' +
+        '<div><label>SKU / Código Barras</label><input id="prSku" value="' + esc(p ? p.sku : '') + '"></div>' +
+        '<div><label>Categoría</label><select id="prCat">' +
+          state.catalog.productCategories.map(c => '<option value="' + esc(c) + '"' + (p && p.category===c?' selected':'') + '>' + esc(c) + '</option>').join('') +
+        '</select></div>' +
+        '<div><label>Costo Compra ($)</label><input type="number" min="0" step="0.5" id="prCost" value="' + Number(p ? p.cost : 0) + '"></div>' +
+        '<div><label>Precio Venta ($)</label><input type="number" min="0" step="0.5" id="prPrice" value="' + Number(p ? p.price : 0) + '"></div>' +
+        '<div><label>Stock Inicial</label><input type="number" min="0" step="1" id="prStock" value="' + Number(p ? p.stock : 0) + '"></div>' +
+        '<div><label>Stock Mínimo (Alerta)</label><input type="number" min="0" step="1" id="prMin" value="' + Number(p ? p.minStock : 3) + '"></div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveProduct(\'' + esc(editId || '') + '\')">Guardar Producto</button>'
+  });
+}
+function saveProduct(editId){
+  const name = document.getElementById('prName').value.trim();
+  if(!name){ toast('Escribe el nombre del producto.', 'err'); return; }
+  const data = {
+    sku: document.getElementById('prSku').value.trim(),
+    name: name,
+    category: document.getElementById('prCat').value,
+    cost: Math.max(0, Number(document.getElementById('prCost').value) || 0),
+    price: Math.max(0, Number(document.getElementById('prPrice').value) || 0),
+    stock: Math.max(0, Number(document.getElementById('prStock').value) || 0),
+    minStock: Math.max(0, Number(document.getElementById('prMin').value) || 0),
+    active: true
+  };
+  if(editId){
+    const p = state.catalog.retailProducts.find(x => x.id === editId);
+    if(p) Object.assign(p, data);
+  } else {
+    state.catalog.retailProducts.push(Object.assign({id: uid('PRD')}, data));
+  }
+  saveState();
+  closeModal();
+  renderAdmin();
+  toast('Producto de reventa guardado.', 'ok');
+}
+
+function openSupplyModal(editId){
+  const i = editId ? state.catalog.cabinSupplies.find(x => x.id === editId) : null;
+  openModal({
+    title: i ? 'Editar Insumo de Sillón' : 'Nuevo Insumo de Sillón',
+    bodyHtml:
+      '<div class="grid grid-2">' +
+        '<div style="grid-column:1/-1;"><label>Nombre del Insumo</label><input id="suName" value="' + esc(i ? i.name : '') + '" placeholder="Ej. Caja 100 Navajas"></div>' +
+        '<div><label>Categoría</label><select id="suCat">' +
+          state.catalog.supplyCategories.map(c => '<option value="' + esc(c) + '"' + (i && i.category===c?' selected':'') + '>' + esc(c) + '</option>').join('') +
+        '</select></div>' +
+        '<div><label>Unidad</label><input id="suUnit" value="' + esc(i ? i.unit : 'pza') + '" placeholder="pza / caja / ml"></div>' +
+        '<div><label>Costo Unitario ($)</label><input type="number" min="0" step="0.5" id="suCost" value="' + Number(i ? i.unitCost : 0) + '"></div>' +
+        '<div><label>Stock Actual</label><input type="number" min="0" step="1" id="suStock" value="' + Number(i ? i.stock : 0) + '"></div>' +
+        '<div><label>Stock Mínimo</label><input type="number" min="0" step="1" id="suMin" value="' + Number(i ? i.minStock : 5) + '"></div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveSupply(\'' + esc(editId || '') + '\')">Guardar Insumo</button>'
+  });
+}
+function saveSupply(editId){
+  const name = document.getElementById('suName').value.trim();
+  if(!name){ toast('Escribe el nombre del insumo.', 'err'); return; }
+  const data = {
+    name: name,
+    category: document.getElementById('suCat').value,
+    unit: document.getElementById('suUnit').value.trim() || 'pza',
+    unitCost: Math.max(0, Number(document.getElementById('suCost').value) || 0),
+    stock: Math.max(0, Number(document.getElementById('suStock').value) || 0),
+    minStock: Math.max(0, Number(document.getElementById('suMin').value) || 0)
+  };
+  if(editId){
+    const i = state.catalog.cabinSupplies.find(x => x.id === editId);
+    if(i) Object.assign(i, data);
+  } else {
+    state.catalog.cabinSupplies.push(Object.assign({id: uid('INS')}, data));
+  }
+  saveState();
+  closeModal();
+  renderAdmin();
+  toast('Insumo guardado.', 'ok');
+}
+
+function deleteCatalogItem(key, id){
+  confirmDialog('Eliminar Elemento', '¿Eliminar este elemento del catálogo? (Los tickets históricos no se alteran)', () => {
+    state.catalog[key] = state.catalog[key].filter(x => x.id !== id);
+    saveState();
+    renderAdmin();
+    toast('Elemento eliminado.', 'warn');
+  }, true);
+}
+
+function savePayrollRules(){
+  const c = state.payrollConfig;
+  c.configuredByOwner = true;
+  c.lateToleranceMinutes = Math.max(0, Number(document.getElementById('rcTol').value) || 0);
+  c.doublePunchBlockMinutes = Math.max(1, Number(document.getElementById('rcBlk').value) || 2);
+  state.security.payrollAutoLockSeconds = Math.max(15, Number(document.getElementById('rcLock').value) || 60);
+  c.punctualityBonusWeekly = Math.max(0, Number(document.getElementById('rcBonus').value) || 0);
+  c.loseBonusOnLateCount = Math.max(1, Number(document.getElementById('rcLateMax').value) || 1);
+  c.defaultScheme = document.getElementById('rcScheme').value;
+  c.defaultServiceCommissionPct = Math.max(0, Math.min(100, Number(document.getElementById('rcSvcPct').value) || 0));
+  c.defaultProductCommissionPct = Math.max(0, Math.min(100, Number(document.getElementById('rcPrdPct').value) || 0));
+  c.defaultChairRentWeekly = Math.max(0, Number(document.getElementById('rcRent').value) || 0);
+  c.digitalTipsPolicy = document.getElementById('rcTips').value;
+  c.defaultDepositAmount = Math.max(0, Number(document.getElementById('rcDep').value) || 0);
+  c.appointmentDepositRequired = document.getElementById('rcDepReq').checked;
+  logAudit('PAYROLL_RULES_UPDATED', 'Tolerancia ' + c.lateToleranceMinutes + 'm | Bono ' + money(c.punctualityBonusWeekly));
+  saveState();
+  toast('Reglas de nómina y checador guardadas.', 'ok');
+}
+
+function openChangeMasterPinModal(){
+  openModal({
+    title: 'Cambiar PIN Master',
+    bodyHtml:
+      '<div class="grid">' +
+        '<div><label>PIN Master Actual</label><input type="password" inputmode="numeric" maxlength="8" id="chgOld"></div>' +
+        '<div><label>Nuevo PIN Master (4–8 dígitos)</label><input type="password" inputmode="numeric" maxlength="8" id="chgNew1"></div>' +
+        '<div><label>Confirmar Nuevo PIN</label><input type="password" inputmode="numeric" maxlength="8" id="chgNew2"></div>' +
+      '</div>',
+    footerHtml: '<button class="btn btn-ghost" onclick="closeModal()">Cancelar</button><button class="btn btn-gold" onclick="saveNewMasterPin()">Actualizar PIN</button>'
+  });
+}
+function saveNewMasterPin(){
+  const oldP = document.getElementById('chgOld').value.trim();
+  const n1 = document.getElementById('chgNew1').value.trim();
+  const n2 = document.getElementById('chgNew2').value.trim();
+  if(sha256(oldP) !== state.security.masterPinHash){ toast('El PIN actual no es correcto.', 'err'); return; }
+  if(!/^\d{4,8}$/.test(n1) || n1 !== n2){ toast('Nuevo PIN inválido o no coincide.', 'err'); return; }
+  state.security.masterPinHash = sha256(n1);
+  logAudit('MASTER_PIN_CHANGED', 'PIN Master actualizado');
+  saveState();
+  closeModal();
+  toast('PIN Master actualizado.', 'ok');
+}
+
+function importBackupInAdmin(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const parsed = JSON.parse(String(reader.result));
+      if(!parsed || !parsed.branch || !parsed.branch.branchId){
+        toast('Archivo JSON no válido para este POS.', 'err'); return;
+      }
+      confirmDialog('Sobrescribir Datos Locales', '¿Reemplazar los datos actuales con la sucursal "' + parsed.branch.name + '"?', () => {
+        const norm = normalizeState(parsed);
+        if(!norm.security.masterPinHash) norm.security.masterPinHash = state.security.masterPinHash;
+        norm.security.requiresFirstTimeSetup = false;
+        state = norm;
+        saveState();
+        refreshHeader();
+        renderAdmin();
+        toast('Datos importados: ' + state.branch.name, 'ok');
+      }, true);
+    }catch(e){ toast('JSON dañado.', 'err'); }
+  };
+  reader.readAsText(file);
+}
+
+function handleConsolidateFiles(fileList){
+  if(!fileList || !fileList.length) return;
+  UI.consolidateBranches = [];
+  let loaded = 0;
+  Array.from(fileList).forEach(file => {
+    const r = new FileReader();
+    r.onload = () => {
+      try{
+        const d = normalizeState(JSON.parse(String(r.result)));
+        const validSales = d.operations.sales.filter(s => s.status !== 'voided');
+        UI.consolidateBranches.push({
+          branchId: d.branch.branchId || file.name,
+          name: d.branch.name || file.name,
+          tickets: validSales.length,
+          cash: validSales.reduce((s, x) => s + (Number(x.cashAmount)||0), 0),
+          digital: validSales.reduce((s, x) => s + (Number(x.digitalAmount)||0), 0),
+          total: validSales.reduce((s, x) => s + (Number(x.total)||0), 0),
+          tips: validSales.reduce((s, x) => s + (Number(x.tip)||0), 0),
+          staff: d.hr.employees.filter(e => e.active).length,
+          lates: d.hr.attendanceLogs.filter(l => l.late).length,
+          absences: d.hr.absenceRecords.filter(a => a.type === 'unjustified').length,
+          advances: d.hr.payrollAdvances.reduce((s, v) => s + (Number(v.amount)||0), 0)
+        });
+      }catch(e){ toast('Archivo ignorado (JSON inválido): ' + file.name, 'warn'); }
+      loaded++;
+      if(loaded === fileList.length) renderAdmin();
+    };
+    r.readAsText(file);
+  });
+}
+
+function renderConsolidateTable(){
+  const rows = UI.consolidateBranches;
+  const totSales = rows.reduce((s, r) => s + r.total, 0);
+  const totCash = rows.reduce((s, r) => s + r.cash, 0);
+  const totDig = rows.reduce((s, r) => s + r.digital, 0);
+  return '<div class="card"><div class="card-header"><h3 class="card-title">Comparativa Multi-Sucursal Consolidada</h3><button class="btn btn-sm btn-ghost" onclick="clearConsolidate()">Limpiar Vista</button></div>' +
+    '<div class="table-wrap"><table><thead><tr><th>Sucursal</th><th>Tickets</th><th>Efectivo</th><th>Digital</th><th>Venta Total</th><th>Propinas</th><th>Personal</th><th>Retardos / Faltas</th><th>Vales</th></tr></thead><tbody>' +
+    rows.map(r =>
+      '<tr><td><b>' + esc(r.name) + '</b><br><span style="font-size:11px;color:var(--muted);">' + esc(r.branchId) + '</span></td>' +
+      '<td>' + r.tickets + '</td><td>' + money(r.cash) + '</td><td>' + money(r.digital) + '</td><td style="font-weight:900;color:var(--gold);">' + money(r.total) + '</td>' +
+      '<td>' + money(r.tips) + '</td><td>' + r.staff + '</td><td>' + r.lates + 'r / ' + r.absences + 'f</td><td>' + money(r.advances) + '</td></tr>'
+    ).join('') +
+    '<tr style="background:var(--surface-2);font-weight:900;"><td>TOTAL CONSOLIDADO</td><td>' + rows.reduce((s,r)=>s+r.tickets,0) + '</td><td>' + money(totCash) + '</td><td>' + money(totDig) + '</td><td style="color:var(--gold);">' + money(totSales) + '</td><td colspan="4"></td></tr>' +
+    '</tbody></table></div></div>';
+}
+function clearConsolidate(){ UI.consolidateBranches = []; renderAdmin(); }
+
+/* =========================================================================
+   15. 80MM PRINT ENGINE & BOOTSTRAP
+   ========================================================================= */
+function triggerPrint80mm(html){
+  const area = document.getElementById('printArea');
+  area.innerHTML = html;
+  window.print();
+}
+
+function bootstrap(){
+  // Drag and drop on setup dropzone
+  const dz = document.getElementById('seedDropzone');
+  if(dz){
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drag'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault(); dz.classList.remove('drag');
+      if(e.dataTransfer.files && e.dataTransfer.files[0]) handleSetupFile(e.dataTransfer.files[0]);
+    });
+  }
+
+  let loaded = null;
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) loaded = normalizeState(JSON.parse(raw));
+  }catch(e){ loaded = null; }
+
+  if(!loaded || !loaded.security.masterPinHash || loaded.security.requiresFirstTimeSetup){
+    state = loaded || createBlankState();
+    refreshHeader();
+    showSetupOverlay();
+  } else {
+    state = loaded;
+    refreshHeader();
+    renderCurrentTab();
+  }
+}
+
+// Expose handlers explicitly on window
+Object.assign(window, {
+  switchTab, lockMasterNow, exportBackupJson, closeModal,
+  handleSetupFile, showManualSetupForm, backToSetupStep1, continueManualBranch, finishFirstTimeSetup,
+  posSelectBarber, posSetType, posSetCat, posSetSearch, posSelectClient, posAddItem, posChangeQty,
+  posClearCartConfirm, posApplyDiscountFlow, savePosDiscount, posTipModal, savePosTip,
+  openCheckoutModal, updateCheckoutMethod, setPayCash, recalcCheckoutChange, recalcMixed, finalizeSale,
+  voidSaleFlow, executeVoidSale, printSaleTicket, whatsappSaleReceipt, copyWaPreview,
+  agendaSetSub, agendaSetDate, openAppointmentModal, saveAppointment, updateApptStatus, whatsappApptConfirm, sendApptToPOS,
+  openWalkInModal, saveWalkIn, removeWalkIn, sendWalkInToPOS, openClientModal, saveClient,
+  clockSelectEmp, clockKey, clockPunch,
+  openCashSession, openCashMoveModal, saveCashMove, assistedCloseAllShifts, quickClassifyAbsence,
+  recalcBlindCount, closeCashSessionFlow, printCashSession,
+  invSetSub, adjustStockFlow, saveStockAdjust,
+  unlockMasterPrompt, payrollSetSub, payrollSetRange, openAbsenceModal, saveAbsence, deleteAbsence,
+  openAdvanceModal, saveAdvance, savePayrollRun, printPayrollSlip,
+  adminSetSub, saveAdminBranch, openEmployeeModal, saveEmployee, toggleEmpActive,
+  openServiceModal, saveService, openProductModal, saveProduct, openSupplyModal, saveSupply,
+  deleteCatalogItem, savePayrollRules, openChangeMasterPinModal, saveNewMasterPin,
+  importBackupInAdmin, handleConsolidateFiles, clearConsolidate
+});
+
+document.addEventListener('DOMContentLoaded', bootstrap);
+})();
+</script>
+</body>
+</html>
