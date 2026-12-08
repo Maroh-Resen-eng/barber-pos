@@ -1,4 +1,4 @@
-const CACHE_NAME = 'manonegra-pos-v1.5.0';
+const CACHE_NAME = 'manonegra-pos-v2.0.0';
 const ASSETS = [
   './',
   './index.html',
@@ -27,7 +27,6 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const req = event.request;
-  // Network-first for HTML/JSON so OTA cloud updates apply immediately when online
   if (req.mode === 'navigate' || req.url.endsWith('.html') || req.url.endsWith('version.json')) {
     event.respondWith(
       fetch(req)
@@ -40,7 +39,6 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-  // Cache-first with network fallback for icons and static assets
   event.respondWith(
     caches.match(req).then((cached) => cached || fetch(req))
   );
