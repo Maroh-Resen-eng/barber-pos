@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '2.0.3';
+const APP_VERSION = '2.0.2';
 const STORAGE_KEY = 'MN_BARBER_4SILLAS_V2';
 const PREFS_KEY = 'MN_BARBER_DESKTOP_PREFS_V1';
 
@@ -131,26 +131,6 @@ function createDayData(dateIso) {
   };
 }
 
-function createBlankManualBarberWeek() {
-  const obj = {};
-  DAYS.forEach(function (dk) {
-    obj[dk] = { corte_barba: 0, wolf: 0, stile: 0, master: 0, adicional: 0, adelanto: 0 };
-  });
-  return obj;
-}
-
-function createBlankManualPayroll() {
-  const mp = {};
-  CHAIR_IDS.forEach(function (cid) {
-    mp[cid] = createBlankManualBarberWeek();
-  });
-  return mp;
-}
-
-function createBlankDayNumbers() {
-  return { LUNES: 0, MARTES: 0, MIERCOLES: 0, JUEVES: 0, VIERNES: 0, SABADO: 0, DOMINGO: 0 };
-}
-
 function createWeekData(mondayIso) {
   const days = {};
   DAYS.forEach(function (dk, idx) {
@@ -160,9 +140,9 @@ function createWeekData(mondayIso) {
     id: mondayIso,
     label: formatWeekLabel(mondayIso),
     days: days,
-    manualPayroll: createBlankManualPayroll(),
-    receptionAttendance: createBlankDayNumbers(),
-    receptionAdelantos: createBlankDayNumbers()
+    receptionAttendance: {
+      LUNES: 0, MARTES: 0, MIERCOLES: 0, JUEVES: 0, VIERNES: 0, SABADO: 0, DOMINGO: 0
+    }
   };
 }
 
@@ -264,21 +244,10 @@ function normalizeState(raw) {
           if (!Array.isArray(dd.chairs[cid])) dd.chairs[cid] = [];
         });
       });
-      if (!w.manualPayroll || typeof w.manualPayroll !== 'object') w.manualPayroll = {};
-      CHAIR_IDS.forEach(function (cid) {
-        if (!w.manualPayroll[cid] || typeof w.manualPayroll[cid] !== 'object') {
-          w.manualPayroll[cid] = createBlankManualBarberWeek();
-        } else {
-          DAYS.forEach(function (dk) {
-            w.manualPayroll[cid][dk] = Object.assign(
-              { corte_barba: 0, wolf: 0, stile: 0, master: 0, adicional: 0, adelanto: 0 },
-              w.manualPayroll[cid][dk] || {}
-            );
-          });
-        }
-      });
-      w.receptionAttendance = Object.assign(createBlankDayNumbers(), w.receptionAttendance || {});
-      w.receptionAdelantos = Object.assign(createBlankDayNumbers(), w.receptionAdelantos || {});
+      w.receptionAttendance = Object.assign(
+        { LUNES: 0, MARTES: 0, MIERCOLES: 0, JUEVES: 0, VIERNES: 0, SABADO: 0, DOMINGO: 0 },
+        w.receptionAttendance || {}
+      );
     });
   }
   return out;
@@ -656,7 +625,7 @@ function renderGastosAdelantosBlockHtml(dayObj, sm) {
     '</div>' +
     '<div>' +
       '<div class="cb-subbar cb-subbar-adelantos">' +
-        '<span>ADELANTOS DE CAJA</span>' +
+        '<span>ADELANTOS (NÓMINA)</span>' +
         '<button type="button" class="btn btn-xs btn-gold" onclick="addAdelantoRow()">+ Adelanto</button>' +
       '</div>' +
       '<div class="mini-list">' + adelantosHtml + '</div>' +
@@ -961,7 +930,7 @@ function deleteAdelantoRow(idx) {
   const dayObj = getActiveDay();
   const a = dayObj.adelantos[idx];
   if (!a) return;
-  confirmDialog('Eliminar Adelanto', '¿Quitar adelanto de ' + (a.targetName || a.targetId) + ' (' + money(a.amount) + ') del registro de caja?', function () {
+  confirmDialog('Eliminar Adelanto', '¿Quitar adelanto de ' + (a.targetName || a.targetId) + ' (' + money(a.amount) + ')? También dejará de descontarse en Nóminas.', function () {
     dayObj.adelantos.splice(idx, 1);
     logPassive('DEL_ADELANTO', MN.ui.tab + ' · ' + (a.targetName || a.targetId) + ' ' + money(a.amount));
     saveState();
@@ -1349,8 +1318,6 @@ Object.assign(MN, {
   nowTimeStr: nowTimeStr,
   createDefaultState: createDefaultState,
   createWeekData: createWeekData,
-  createBlankManualBarberWeek: createBlankManualBarberWeek,
-  createBlankDayNumbers: createBlankDayNumbers,
   normalizeState: normalizeState,
   saveState: saveState,
   logPassive: logPassive,

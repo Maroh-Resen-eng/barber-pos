@@ -1,4 +1,4 @@
-const CACHE_NAME = 'manonegra-pos-v2.0.3';
+const CACHE_NAME = 'manonegra-pos-v2.0.2';
 const ASSETS = [
   './',
   './index.html',
