@@ -6,7 +6,7 @@
 'use strict';
 
 const MN = window.MN;
-const DEFAULT_PREFS = { baseMode: 'dark', pack: 'gold', density: 'normal', sounds: true, snow: true, excelColors: true };
+const DEFAULT_PREFS = { baseMode: 'dark', pack: 'gold', density: 'normal', sounds: true, snow: true };
 let desktopPrefs = Object.assign({}, DEFAULT_PREFS);
 let snowRafId = null;
 let snowFlakes = [];
@@ -26,7 +26,6 @@ function computeBarberPayroll(weekObj, chairMeta) {
     const services = (dayObj && dayObj.chairs && dayObj.chairs[cid]) ? dayObj.chairs[cid] : [];
 
     services.forEach(function (s) {
-      let countedAny = false;
       let rk = s.rateKey || '';
       if (!rk && s.serviceId) {
         const ref = MN.state.catalog.services.find(function (x) { return x.id === s.serviceId; });
@@ -35,23 +34,7 @@ function computeBarberPayroll(weekObj, chairMeta) {
       if (rk && Object.prototype.hasOwnProperty.call(row, rk)) {
         row[rk] += 1;
         totals[rk] += 1;
-        countedAny = true;
-      }
-      if (Array.isArray(s.extras)) {
-        s.extras.forEach(function (ex) {
-          let exRk = ex.rateKey || '';
-          if (!exRk && ex.serviceId) {
-            const exRef = MN.state.catalog.services.find(function (x) { return x.id === ex.serviceId; });
-            if (exRef && exRef.rateKey) exRk = exRef.rateKey;
-          }
-          if (exRk && Object.prototype.hasOwnProperty.call(row, exRk)) {
-            row[exRk] += 1;
-            totals[exRk] += 1;
-            countedAny = true;
-          }
-        });
-      }
-      if (!countedAny && ((Number(s.cash) || 0) > 0 || (Number(s.transfer) || 0) > 0)) {
+      } else if ((Number(s.cash) || 0) > 0 || (Number(s.transfer) || 0) > 0) {
         row.unclassified += 1;
         totals.unclassified += 1;
       }
@@ -164,7 +147,7 @@ function renderNominasSheet() {
       '</tr>';
     }).join('');
 
-    return '<div class="card pay-' + cid + '">' +
+    return '<div class="card">' +
       '<div class="card-head">' +
         '<h3 class="card-title"><span class="chair-num-tag">SILLA ' + b.chair.chairNumber + '</span> ' + MN.esc(b.chair.barberName) + '</h3>' +
         '<div style="display:flex;gap:6px;align-items:center;">' +
@@ -239,7 +222,7 @@ function renderNominasSheet() {
 
     '<div class="payroll-grid">' + barberCardsHtml + '</div>' +
 
-    '<div class="card pay-rec" style="max-width:740px;">' +
+    '<div class="card" style="max-width:740px;">' +
       '<div class="card-head">' +
         '<h3 class="card-title">' + MN.esc(recCalc.name) + ' · NÓMINA POR ASISTENCIA</h3>' +
         '<div style="display:flex;gap:8px;align-items:center;">' +
@@ -486,7 +469,6 @@ function renderConfigSheet() {
           '</div>' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
             '<button type="button" class="btn btn-sm ' + (p.sounds ? 'btn-ok' : 'btn-ghost') + '" onclick="setDesktopPref(\'sounds\',' + (!p.sounds) + ')">Sonidos: ' + (p.sounds ? 'ON' : 'OFF') + '</button>' +
-            '<button type="button" class="btn btn-sm ' + (p.excelColors !== false ? 'btn-ok' : 'btn-ghost') + '" onclick="setDesktopPref(\'excelColors\',' + (p.excelColors === false) + ')">Colores Sillas/Caja: ' + (p.excelColors !== false ? 'ON' : 'OFF') + '</button>' +
             '<button type="button" class="btn btn-sm ' + (p.snow ? 'btn-gold' : 'btn-ghost') + '" onclick="setDesktopPref(\'snow\',' + (!p.snow) + ')">Nieve Solsticio: ' + (p.snow ? 'ON' : 'OFF') + '</button>' +
             '<button type="button" class="btn btn-sm btn-ghost" onclick="resetDesktopPrefs()">Restablecer Temas</button>' +
           '</div>' +
@@ -692,7 +674,6 @@ function applyDesktopPrefs() {
   root.setAttribute('data-pack', desktopPrefs.pack || 'gold');
   root.setAttribute('data-density', desktopPrefs.density || 'normal');
   root.setAttribute('data-snow', desktopPrefs.snow ? 'on' : 'off');
-  root.setAttribute('data-colors', desktopPrefs.excelColors !== false ? 'on' : 'off');
   const sBtn = document.getElementById('btnSolstice');
   if (sBtn) sBtn.className = 'btn btn-sm ' + (desktopPrefs.pack === 'solsticio' ? 'btn-gold' : 'btn-ghost');
   syncSolsticeSnow();
