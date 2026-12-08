@@ -1,7 +1,7 @@
 {
   "app": "Mano Negra Barber POS · 4 Sillas Excel Pro",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "channel": "desktop-pwa-windows",
   "updatedAt": "2026-12-08",
-  "edition": "4 Sillas Excel Pro · Nóminas 100% Libres (Manuales)"
+  "edition": "4 Sillas Excel Pro · Fix Arranque Offline + Guardado Seguro"
 }
