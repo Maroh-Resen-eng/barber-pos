@@ -982,12 +982,6 @@ function bootstrap() {
   }
   MN.saveState();
   MN.switchSheet(MN.ui.tab);
-
-  window.addEventListener('pagehide', function () { MN.saveState(); });
-  window.addEventListener('beforeunload', function () { MN.saveState(); });
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') MN.saveState();
-  });
 }
 
 /* ---------------- EXPOSE MODULE 2 HANDLERS ---------------- */

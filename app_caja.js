@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '2.0.4';
+const APP_VERSION = '2.0.3';
 const STORAGE_KEY = 'MN_BARBER_4SILLAS_V2';
 const PREFS_KEY = 'MN_BARBER_DESKTOP_PREFS_V1';
 
@@ -306,8 +306,6 @@ function saveState() {
   try {
     MN.state.meta.updatedAt = new Date().toISOString();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(MN.state));
-    const sb = document.getElementById('hdrSaveBadge');
-    if (sb) sb.textContent = 'Guardado ' + nowTimeStr() + ' ✓';
   } catch (e) {
     toast('Error al guardar en memoria local (espacio insuficiente).', 'err');
   }
