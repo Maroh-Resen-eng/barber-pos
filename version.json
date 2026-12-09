@@ -1,7 +1,7 @@
 {
   "app": "Mano Negra Barber POS · 4 Sillas Excel Pro",
-  "version": "2.1.0",
-  "edition": "Edición Navidad · 4 Sillas Libres + Adicionales + Candado Caja",
+  "version": "2.1.1",
+  "edition": "Edición Navidad · Fix Sintaxis Arranque",
   "channel": "desktop-pwa-windows",
   "updatedAt": "2026-12-09"
 }

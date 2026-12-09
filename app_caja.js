@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.1.1';
 const STORAGE_KEY = 'MN_BARBER_4SILLAS_V2';
 const PREFS_KEY = 'MN_BARBER_DESKTOP_PREFS_V1';
 
@@ -1148,12 +1148,12 @@ function renderRowExtrasModalBody(chairId, idx) {
       : '<span style="font-size:11.5px;color:var(--muted);">Sin servicio base seleccionado aún.</span>') +
     r.extras.map(function (ex, eIdx) {
       return '<span class="svc-extra-chip">+ ' + esc(ex.name) + ' (' + moneyShort(ex.price) + ')' +
-        '<button type="button" onclick="removeRowExtraModal('' + chairId + '',' + idx + ',' + eIdx + ')">×</button></span>';
+        '<button type="button" onclick="removeRowExtraModal(\'' + chairId + '\',' + idx + ',' + eIdx + ')">×</button></span>';
     }).join('');
 
   const renderBtns = function (list) {
     return list.map(function (s) {
-      return '<button type="button" class="combo-opt-btn" onclick="addCatalogExtraToRow('' + chairId + '',' + idx + ','' + esc(s.id) + '')">' +
+      return '<button type="button" class="combo-opt-btn" onclick="addCatalogExtraToRow(\'' + chairId + '\',' + idx + ',\'' + esc(s.id) + '\')">' +
         '<span>+ ' + esc(s.name) + '</span><span class="price-tag">' + moneyShort(s.price) + '</span>' +
       '</button>';
     }).join('');
@@ -1182,7 +1182,7 @@ function renderRowExtrasModalBody(chairId, idx) {
         '<select id="cxRate"><option value="">Sin nómina</option>' +
           RATE_KEYS.map(function (rk) { return '<option value="' + rk.key + '">' + rk.label + '</option>'; }).join('') +
         '</select>' +
-        '<button type="button" class="btn btn-sm btn-gold" onclick="addCustomExtraToRow('' + chairId + '',' + idx + ')">+ Añadir</button>' +
+        '<button type="button" class="btn btn-sm btn-gold" onclick="addCustomExtraToRow(\'' + chairId + '\',' + idx + ')">+ Añadir</button>' +
       '</div>' +
     '</div>';
 }
