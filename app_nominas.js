@@ -6,49 +6,62 @@
 'use strict';
 
 const MN = window.MN;
-const DEFAULT_PREFS = { baseMode: 'dark', pack: 'gold', density: 'normal', sounds: true, snow: true };
+const DEFAULT_PREFS = { baseMode: 'dark', pack: 'solsticio', density: 'normal', sounds: true, snow: true, excelColors: true, splashNavidad: true, exitGuard: true };
 let desktopPrefs = Object.assign({}, DEFAULT_PREFS);
 let snowRafId = null;
 let snowFlakes = [];
 
 /* =========================================================================
-   1. WEEKLY PAYROLL ENGINE (4 BARBERS + RECEPTION · ZERO DOUBLE-COUNTING)
+   1. WEEKLY PAYROLL ENGINE (100% LIBRE/EDITABLE + JALADO AUTOMÁTICO POR SILLA)
    ========================================================================= */
+const PAY_COLS = ['corte_barba', 'wolf', 'stile', 'master', 'adicional', 'adelanto'];
+
+function ensureManualPayroll(weekObj) {
+  if (!weekObj.manualPayroll || typeof weekObj.manualPayroll !== 'object') weekObj.manualPayroll = {};
+  MN.CHAIR_IDS.forEach(function (cid) {
+    if (!weekObj.manualPayroll[cid] || typeof weekObj.manualPayroll[cid] !== 'object') {
+      weekObj.manualPayroll[cid] = MN.createBlankManualBarberWeek();
+    } else {
+      MN.DAYS.forEach(function (dk) {
+        if (!weekObj.manualPayroll[cid][dk] || typeof weekObj.manualPayroll[cid][dk] !== 'object') {
+          weekObj.manualPayroll[cid][dk] = { corte_barba: 0, wolf: 0, stile: 0, master: 0, adicional: 0, adelanto: 0 };
+        }
+      });
+    }
+  });
+  if (!weekObj.receptionAttendance || typeof weekObj.receptionAttendance !== 'object') {
+    weekObj.receptionAttendance = MN.createBlankDayNumbers();
+  }
+  if (!weekObj.receptionAdelantos || typeof weekObj.receptionAdelantos !== 'object') {
+    weekObj.receptionAdelantos = MN.createBlankDayNumbers();
+  }
+}
+
 function computeBarberPayroll(weekObj, chairMeta) {
+  ensureManualPayroll(weekObj);
   const cid = chairMeta.id;
   const rates = chairMeta.rates || { corte_barba: 0, wolf: 0, stile: 0, master: 0, adicional: 0 };
+  const manualDays = weekObj.manualPayroll[cid];
   const dailyRows = [];
-  const totals = { corte_barba: 0, wolf: 0, stile: 0, master: 0, adicional: 0, adelanto: 0, unclassified: 0 };
+  const totals = { corte_barba: 0, wolf: 0, stile: 0, master: 0, adicional: 0, adelanto: 0 };
 
   MN.DAYS.forEach(function (dk) {
-    const dayObj = weekObj.days[dk];
-    const row = { day: dk, corte_barba: 0, wolf: 0, stile: 0, master: 0, adicional: 0, adelanto: 0, unclassified: 0 };
-    const services = (dayObj && dayObj.chairs && dayObj.chairs[cid]) ? dayObj.chairs[cid] : [];
-
-    services.forEach(function (s) {
-      let rk = s.rateKey || '';
-      if (!rk && s.serviceId) {
-        const ref = MN.state.catalog.services.find(function (x) { return x.id === s.serviceId; });
-        if (ref && ref.rateKey) rk = ref.rateKey;
-      }
-      if (rk && Object.prototype.hasOwnProperty.call(row, rk)) {
-        row[rk] += 1;
-        totals[rk] += 1;
-      } else if ((Number(s.cash) || 0) > 0 || (Number(s.transfer) || 0) > 0) {
-        row.unclassified += 1;
-        totals.unclassified += 1;
-      }
-    });
-
-    const advs = (dayObj && dayObj.adelantos) ? dayObj.adelantos : [];
-    advs.forEach(function (a) {
-      if (a.targetId === cid) {
-        const amt = Math.max(0, Number(a.amount) || 0);
-        row.adelanto += amt;
-        totals.adelanto += amt;
-      }
-    });
-
+    const src = manualDays[dk] || {};
+    const row = {
+      day: dk,
+      corte_barba: Math.max(0, Number(src.corte_barba) || 0),
+      wolf:        Math.max(0, Number(src.wolf) || 0),
+      stile:       Math.max(0, Number(src.stile) || 0),
+      master:      Math.max(0, Number(src.master) || 0),
+      adicional:   Math.max(0, Number(src.adicional) || 0),
+      adelanto:    Math.max(0, Number(src.adelanto) || 0)
+    };
+    totals.corte_barba += row.corte_barba;
+    totals.wolf        += row.wolf;
+    totals.stile       += row.stile;
+    totals.master      += row.master;
+    totals.adicional   += row.adicional;
+    totals.adelanto    += row.adelanto;
     dailyRows.push(row);
   });
 
@@ -60,44 +73,28 @@ function computeBarberPayroll(weekObj, chairMeta) {
     adicional:   totals.adicional * (Number(rates.adicional) || 0)
   };
 
-  // Exact single-pass sum (fixes old Excel Stile double-count & missing Adicionales SUM!)
   const grossPay = payByKey.corte_barba + payByKey.wolf + payByKey.stile + payByKey.master + payByKey.adicional;
   const netPay = grossPay - totals.adelanto;
 
-  return {
-    chair: chairMeta,
-    rates: rates,
-    dailyRows: dailyRows,
-    totals: totals,
-    payByKey: payByKey,
-    grossPay: grossPay,
-    netPay: netPay
-  };
+  return { chair: chairMeta, rates: rates, dailyRows: dailyRows, totals: totals, payByKey: payByKey, grossPay: grossPay, netPay: netPay };
 }
 
 function computeReceptionPayroll(weekObj) {
+  ensureManualPayroll(weekObj);
   const dailyRate = Math.max(0, Number(MN.state.reception.dailyRate) || 0);
-  const att = weekObj.receptionAttendance || {};
-  let totalDays = 0;
-  let totalAdelantos = 0;
+  const att = weekObj.receptionAttendance;
+  const advs = weekObj.receptionAdelantos;
+  let totalDays = 0, totalAdelantos = 0;
 
   const dailyRows = MN.DAYS.map(function (dk) {
     const qty = Math.max(0, Number(att[dk]) || 0);
+    const adv = Math.max(0, Number(advs[dk]) || 0);
     totalDays += qty;
-    let adv = 0;
-    const dayObj = weekObj.days[dk];
-    if (dayObj && Array.isArray(dayObj.adelantos)) {
-      dayObj.adelantos.forEach(function (a) {
-        if (a.targetId === 'RECEPCION') adv += Math.max(0, Number(a.amount) || 0);
-      });
-    }
     totalAdelantos += adv;
     return { day: dk, attendance: qty, adelanto: adv };
   });
 
   const grossPay = totalDays * dailyRate;
-  const netPay = grossPay - totalAdelantos;
-
   return {
     name: MN.state.reception.name || 'Recepción',
     dailyRate: dailyRate,
@@ -105,7 +102,7 @@ function computeReceptionPayroll(weekObj) {
     totalDays: totalDays,
     totalAdelantos: totalAdelantos,
     grossPay: grossPay,
-    netPay: netPay
+    netPay: grossPay - totalAdelantos
   };
 }
 
@@ -122,57 +119,67 @@ function computeWeekTotals(weekObj) {
 }
 
 /* =========================================================================
-   2. RENDER NÓMINAS SHEET (4 BARBERS + RECEPTION)
+   2. RENDER NÓMINAS SHEET (LIBRE + JALADO AUTOMÁTICO POR SILLA)
    ========================================================================= */
 function renderNominasSheet() {
   const el = document.getElementById('panel-nominas');
   const weekObj = MN.getActiveWeek();
+  ensureManualPayroll(weekObj);
   const weekTot = computeWeekTotals(weekObj);
   const barberCalcs = MN.state.chairs.map(function (c) { return computeBarberPayroll(weekObj, c); });
   const recCalc = computeReceptionPayroll(weekObj);
-
   const totalPayrollNet = barberCalcs.reduce(function (s, b) { return s + b.netPay; }, 0) + recCalc.netPay;
 
   const barberCardsHtml = barberCalcs.map(function (b) {
     const cid = b.chair.id;
-    const rowsHtml = b.dailyRows.map(function (dr) {
+    const rowsHtml = b.dailyRows.map(function (dr, dIdx) {
       return '<tr>' +
         '<td><b>' + MN.DAY_LABELS[dr.day] + '</b></td>' +
-        '<td style="text-align:center;">' + dr.corte_barba + '</td>' +
-        '<td style="text-align:center;">' + dr.wolf + '</td>' +
-        '<td style="text-align:center;">' + dr.stile + '</td>' +
-        '<td style="text-align:center;">' + dr.master + '</td>' +
-        '<td style="text-align:center;">' + dr.adicional + '</td>' +
-        '<td style="text-align:right;color:' + (dr.adelanto > 0 ? 'var(--err)' : 'var(--muted)') + ';">' + MN.moneyShort(dr.adelanto) + '</td>' +
+        MN.RATE_KEYS.map(function (rk) {
+          return '<td style="text-align:center;">' +
+            '<input type="number" min="0" step="1" class="nom-in" id="nm_' + cid + '_' + dIdx + '_' + rk.key + '" ' +
+              'value="' + dr[rk.key] + '" ' +
+              'oninput="onManualPayrollEdit(\'' + cid + '\',\'' + dr.day + '\',\'' + rk.key + '\',this.value)" ' +
+              'onkeydown="onNomCellKeydown(event,\'' + cid + '\',' + dIdx + ',\'' + rk.key + '\')">' +
+          '</td>';
+        }).join('') +
+        '<td style="text-align:right;">' +
+          '<input type="number" min="0" step="1" class="nom-in nom-in-adv" id="nm_' + cid + '_' + dIdx + '_adelanto" ' +
+            'value="' + dr.adelanto + '" ' +
+            'oninput="onManualPayrollEdit(\'' + cid + '\',\'' + dr.day + '\',\'adelanto\',this.value)" ' +
+            'onkeydown="onNomCellKeydown(event,\'' + cid + '\',' + dIdx + ',\'adelanto\')">' +
+        '</td>' +
       '</tr>';
     }).join('');
 
-    return '<div class="card">' +
+    return '<div class="card pay-' + cid + '">' +
       '<div class="card-head">' +
-        '<h3 class="card-title"><span class="chair-num-tag">SILLA ' + b.chair.chairNumber + '</span> ' + MN.esc(b.chair.barberName) + '</h3>' +
-        '<div style="display:flex;gap:6px;align-items:center;">' +
-          (b.totals.unclassified > 0 ? '<span class="pill warn" title="Servicios personalizados sin tarifa ligada">' + b.totals.unclassified + ' pers.</span>' : '') +
-          '<button type="button" class="btn btn-xs btn-gold" onclick="printBarberPayroll80mm(\'' + cid + '\')">🖨 Recibo 80mm</button>' +
+        '<div style="display:flex;align-items:center;gap:6px;flex:1;min-width:160px;">' +
+          '<span class="chair-num-tag">SILLA ' + b.chair.chairNumber + '</span>' +
+          '<input class="nom-barber-in" value="' + MN.esc(b.chair.barberName) + '" title="Nombre vinculado a Silla ' + b.chair.chairNumber + '" oninput="onChairBarberRename(\'' + cid + '\',this.value)">' +
+        '</div>' +
+        '<div style="display:flex;gap:5px;align-items:center;">' +
+          '<button type="button" class="btn btn-xs btn-ghost" title="Jalar solo lo de Silla ' + b.chair.chairNumber + '" onclick="pullSingleChairPayroll(\'' + cid + '\')">↓ Jalar S' + b.chair.chairNumber + '</button>' +
+          '<button type="button" class="btn btn-xs btn-ghost" onclick="clearBarberManualPayroll(\'' + cid + '\')">Limpiar</button>' +
+          '<button type="button" class="btn btn-xs btn-gold" onclick="printBarberPayroll80mm(\'' + cid + '\')">Recibo</button>' +
         '</div>' +
       '</div>' +
       '<div class="table-wrap">' +
-        '<table>' +
-          '<thead><tr><th>Día</th><th style="text-align:center;">Corte/Barba</th><th style="text-align:center;">Wolf</th><th style="text-align:center;">Stile</th><th style="text-align:center;">Master</th><th style="text-align:center;">Adic.</th><th style="text-align:right;">Adelanto</th></tr></thead>' +
+        '<table class="nom-tbl">' +
+          '<thead><tr><th>Día</th><th style="text-align:center;">Corte/Barba</th><th style="text-align:center;">Wolf</th><th style="text-align:center;">Stile</th><th style="text-align:center;">Master</th><th style="text-align:center;">Adic.</th><th style="text-align:right;">Vale ($)</th></tr></thead>' +
           '<tbody>' +
             rowsHtml +
             '<tr style="background:var(--surface-2);font-weight:900;">' +
               '<td>SUB TOTAL</td>' +
-              '<td style="text-align:center;">' + b.totals.corte_barba + '</td>' +
-              '<td style="text-align:center;">' + b.totals.wolf + '</td>' +
-              '<td style="text-align:center;">' + b.totals.stile + '</td>' +
-              '<td style="text-align:center;">' + b.totals.master + '</td>' +
-              '<td style="text-align:center;">' + b.totals.adicional + '</td>' +
-              '<td style="text-align:right;color:var(--err);">-' + MN.moneyShort(b.totals.adelanto) + '</td>' +
+              MN.RATE_KEYS.map(function (rk) {
+                return '<td style="text-align:center;" id="bsub_' + cid + '_' + rk.key + '">' + b.totals[rk.key] + '</td>';
+              }).join('') +
+              '<td style="text-align:right;color:var(--err);" id="bsub_' + cid + '_adelanto">-' + MN.moneyShort(b.totals.adelanto) + '</td>' +
             '</tr>' +
             '<tr>' +
               '<td><b>TARIFA ($)</b></td>' +
               MN.RATE_KEYS.map(function (rk) {
-                return '<td style="text-align:center;"><input type="number" min="0" step="1" class="rate-in" value="' + (Number(b.rates[rk.key]) || 0) + '" oninput="onBarberRateEdit(\'' + cid + '\',\'' + rk.key + '\',this.value)"></td>';
+                return '<td style="text-align:center;"><input type="number" min="0" step="1" class="nom-in" value="' + (Number(b.rates[rk.key]) || 0) + '" oninput="onBarberRateEdit(\'' + cid + '\',\'' + rk.key + '\',this.value)"></td>';
               }).join('') +
               '<td style="text-align:right;font-size:11px;color:var(--muted);">Editable</td>' +
             '</tr>' +
@@ -181,7 +188,7 @@ function renderNominasSheet() {
               MN.RATE_KEYS.map(function (rk) {
                 return '<td style="text-align:center;" id="bpay_' + cid + '_' + rk.key + '">' + MN.moneyShort(b.payByKey[rk.key]) + '</td>';
               }).join('') +
-              '<td style="text-align:right;color:var(--err);">-' + MN.moneyShort(b.totals.adelanto) + '</td>' +
+              '<td style="text-align:right;color:var(--err);" id="badv_' + cid + '">-' + MN.moneyShort(b.totals.adelanto) + '</td>' +
             '</tr>' +
           '</tbody>' +
         '</table>' +
@@ -193,16 +200,20 @@ function renderNominasSheet() {
     '</div>';
   }).join('');
 
-  const recRowsHtml = recCalc.dailyRows.map(function (dr) {
+  const recRowsHtml = recCalc.dailyRows.map(function (dr, dIdx) {
     return '<tr>' +
       '<td><b>' + MN.DAY_LABELS[dr.day] + '</b></td>' +
       '<td style="text-align:center;">' +
         '<div style="display:inline-flex;align-items:center;gap:6px;">' +
           '<button type="button" class="btn btn-xs ' + (dr.attendance >= 1 ? 'btn-ok' : 'btn-ghost') + '" onclick="toggleReceptionDay(\'' + dr.day + '\')">' + (dr.attendance >= 1 ? '✓ Asistió' : 'Falta / Desc.') + '</button>' +
-          '<input type="number" min="0" max="2" step="0.5" class="rate-in" style="width:52px;" value="' + dr.attendance + '" oninput="onReceptionDayInput(\'' + dr.day + '\',this.value)">' +
+          '<input type="number" min="0" max="2" step="0.5" class="nom-in" id="nm_REC_' + dIdx + '_att" value="' + dr.attendance + '" ' +
+            'oninput="onReceptionDayInput(\'' + dr.day + '\',this.value)" onkeydown="onRecCellKeydown(event,' + dIdx + ',\'att\')">' +
         '</div>' +
       '</td>' +
-      '<td style="text-align:right;color:' + (dr.adelanto > 0 ? 'var(--err)' : 'var(--muted)') + ';">' + MN.money(dr.adelanto) + '</td>' +
+      '<td style="text-align:right;">' +
+        '<input type="number" min="0" step="1" class="nom-in nom-in-adv" style="width:86px;" id="nm_REC_' + dIdx + '_adv" value="' + dr.adelanto + '" ' +
+          'oninput="onReceptionAdelantoInput(\'' + dr.day + '\',this.value)" onkeydown="onRecCellKeydown(event,' + dIdx + ',\'adv\')">' +
+      '</td>' +
     '</tr>';
   }).join('');
 
@@ -210,36 +221,40 @@ function renderNominasSheet() {
     '<div class="day-banner">' +
       '<div class="day-banner-left">' +
         '<span class="day-badge">NÓMINA SEMANAL · ' + MN.esc(weekObj.label) + '</span>' +
+        '<button type="button" class="btn btn-sm btn-ok" title="Jala automáticamente los servicios, adicionales y vales de Silla 1–4 y Recepción; luego puedes editar cualquier celda" onclick="importPayrollFromChairsConfirm()">↓ Jalado Automático (4 Sillas)</button>' +
       '</div>' +
       '<div class="day-kpis">' +
         '<span class="mini-kpi ok">Ventas Semana: <b>' + MN.money(weekTot.totalSales) + '</b></span>' +
         '<span class="mini-kpi">Efec/Trf: <b>' + MN.moneyShort(weekTot.cash) + ' / ' + MN.moneyShort(weekTot.transfer) + '</b></span>' +
-        '<span class="mini-kpi warn">Gastos+Adel: <b>' + MN.money(weekTot.gastos + weekTot.adelantos) + '</b></span>' +
         '<span class="mini-kpi gold">Total Nómina: <b id="nomGrandTotal">' + MN.money(totalPayrollNet) + '</b></span>' +
-        '<button type="button" class="btn btn-sm btn-gold" onclick="printAllPayrollSummary80mm()">🖨 Resumen 80mm</button>' +
+        '<button type="button" class="btn btn-sm btn-gold" onclick="printAllPayrollSummary80mm()">Resumen 80mm</button>' +
       '</div>' +
     '</div>' +
 
     '<div class="payroll-grid">' + barberCardsHtml + '</div>' +
 
-    '<div class="card" style="max-width:740px;">' +
+    '<div class="card pay-rec" style="max-width:740px;">' +
       '<div class="card-head">' +
-        '<h3 class="card-title">' + MN.esc(recCalc.name) + ' · NÓMINA POR ASISTENCIA</h3>' +
-        '<div style="display:flex;gap:8px;align-items:center;">' +
+        '<div style="display:flex;align-items:center;gap:6px;">' +
+          '<input class="nom-barber-in" value="' + MN.esc(recCalc.name) + '" oninput="onCfgReceptionName(this.value)">' +
+          '<span style="font-size:11.5px;color:var(--muted);font-weight:800;">· ASISTENCIA LIBRE</span>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
           '<span style="font-size:12px;color:var(--muted);">Tarifa Diaria ($):</span>' +
           '<input type="number" min="0" step="0.01" class="rate-in" style="width:86px;" value="' + recCalc.dailyRate + '" oninput="onReceptionRateEdit(this.value)">' +
-          '<button type="button" class="btn btn-xs btn-gold" onclick="printReceptionPayroll80mm()">🖨 Recibo 80mm</button>' +
+          '<button type="button" class="btn btn-xs btn-ghost" onclick="clearReceptionManualPayroll()">Limpiar</button>' +
+          '<button type="button" class="btn btn-xs btn-gold" onclick="printReceptionPayroll80mm()">Recibo</button>' +
         '</div>' +
       '</div>' +
       '<div class="table-wrap">' +
-        '<table>' +
-          '<thead><tr><th>Día</th><th style="text-align:center;">Asistencia (1 = día / 0.5 = medio)</th><th style="text-align:right;">Adelantos</th></tr></thead>' +
+        '<table class="nom-tbl">' +
+          '<thead><tr><th>Día</th><th style="text-align:center;">Asistencia (1 = día / 0.5 = medio)</th><th style="text-align:right;">Vale ($)</th></tr></thead>' +
           '<tbody>' +
             recRowsHtml +
             '<tr style="background:var(--surface-2);font-weight:900;">' +
               '<td>SUB TOTAL</td>' +
               '<td style="text-align:center;" id="recTotDays">' + recCalc.totalDays + ' días (' + MN.money(recCalc.grossPay) + ')</td>' +
-              '<td style="text-align:right;color:var(--err);">-' + MN.money(recCalc.totalAdelantos) + '</td>' +
+              '<td style="text-align:right;color:var(--err);" id="recTotAdv">-' + MN.money(recCalc.totalAdelantos) + '</td>' +
             '</tr>' +
           '</tbody>' +
         '</table>' +
@@ -254,24 +269,152 @@ function renderNominasSheet() {
 function updatePayrollTotalsDOM() {
   const weekObj = MN.getActiveWeek();
   let grand = 0;
+  const setTxt = function (id, txt) { const e = document.getElementById(id); if (e) e.textContent = txt; };
   MN.state.chairs.forEach(function (c) {
     const b = computeBarberPayroll(weekObj, c);
     grand += b.netPay;
     MN.RATE_KEYS.forEach(function (rk) {
-      const e = document.getElementById('bpay_' + c.id + '_' + rk.key);
-      if (e) e.textContent = MN.moneyShort(b.payByKey[rk.key]);
+      setTxt('bsub_' + c.id + '_' + rk.key, String(b.totals[rk.key]));
+      setTxt('bpay_' + c.id + '_' + rk.key, MN.moneyShort(b.payByKey[rk.key]));
     });
-    const ne = document.getElementById('bnet_' + c.id);
-    if (ne) ne.textContent = MN.money(b.netPay);
+    setTxt('bsub_' + c.id + '_adelanto', '-' + MN.moneyShort(b.totals.adelanto));
+    setTxt('badv_' + c.id, '-' + MN.moneyShort(b.totals.adelanto));
+    setTxt('bnet_' + c.id, MN.money(b.netPay));
   });
   const rec = computeReceptionPayroll(weekObj);
   grand += rec.netPay;
-  const rd = document.getElementById('recTotDays');
-  if (rd) rd.textContent = rec.totalDays + ' días (' + MN.money(rec.grossPay) + ')';
-  const rn = document.getElementById('recNetPay');
-  if (rn) rn.textContent = MN.money(rec.netPay);
-  const gt = document.getElementById('nomGrandTotal');
-  if (gt) gt.textContent = MN.money(grand);
+  setTxt('recTotDays', rec.totalDays + ' días (' + MN.money(rec.grossPay) + ')');
+  setTxt('recTotAdv', '-' + MN.money(rec.totalAdelantos));
+  setTxt('recNetPay', MN.money(rec.netPay));
+  setTxt('nomGrandTotal', MN.money(grand));
+}
+
+function onManualPayrollEdit(chairId, dayKey, field, val) {
+  const w = MN.getActiveWeek();
+  ensureManualPayroll(w);
+  w.manualPayroll[chairId][dayKey][field] = Math.max(0, Number(val) || 0);
+  MN.saveState();
+  updatePayrollTotalsDOM();
+}
+
+function onNomCellKeydown(e, chairId, dIdx, colKey) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const nextIdx = e.shiftKey ? dIdx - 1 : dIdx + 1;
+  if (nextIdx >= 0 && nextIdx < MN.DAYS.length) {
+    const el = document.getElementById('nm_' + chairId + '_' + nextIdx + '_' + colKey);
+    if (el) { el.focus(); try { el.select(); } catch (err) {} }
+  } else if (!e.shiftKey) {
+    const cPos = PAY_COLS.indexOf(colKey);
+    if (cPos >= 0 && cPos + 1 < PAY_COLS.length) {
+      const nextColEl = document.getElementById('nm_' + chairId + '_0_' + PAY_COLS[cPos + 1]);
+      if (nextColEl) { nextColEl.focus(); try { nextColEl.select(); } catch (err) {} }
+    }
+  }
+}
+
+function onRecCellKeydown(e, dIdx, colKey) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const nextIdx = e.shiftKey ? dIdx - 1 : dIdx + 1;
+  if (nextIdx >= 0 && nextIdx < MN.DAYS.length) {
+    const el = document.getElementById('nm_REC_' + nextIdx + '_' + colKey);
+    if (el) { el.focus(); try { el.select(); } catch (err) {} }
+  }
+}
+
+function pullChairDataIntoManual(w, chairId) {
+  w.manualPayroll[chairId] = MN.createBlankManualBarberWeek();
+  MN.DAYS.forEach(function (dk) {
+    const dayObj = w.days[dk];
+    if (!dayObj) return;
+    const list = (dayObj.chairs && dayObj.chairs[chairId]) ? dayObj.chairs[chairId] : [];
+    list.forEach(function (s) {
+      let rk = s.rateKey || '';
+      if (!rk && s.serviceId) {
+        const ref = MN.state.catalog.services.find(function (x) { return x.id === s.serviceId; });
+        if (ref && ref.rateKey) rk = ref.rateKey;
+      }
+      if (rk && Object.prototype.hasOwnProperty.call(w.manualPayroll[chairId][dk], rk)) {
+        w.manualPayroll[chairId][dk][rk] += 1;
+      }
+      if (Array.isArray(s.extras)) {
+        s.extras.forEach(function (ex) {
+          let exRk = ex.rateKey || '';
+          if (!exRk && ex.serviceId) {
+            const exRef = MN.state.catalog.services.find(function (x) { return x.id === ex.serviceId; });
+            if (exRef && exRef.rateKey) exRk = exRef.rateKey;
+          }
+          if (exRk && Object.prototype.hasOwnProperty.call(w.manualPayroll[chairId][dk], exRk)) {
+            w.manualPayroll[chairId][dk][exRk] += 1;
+          }
+        });
+      }
+    });
+    (dayObj.adelantos || []).forEach(function (a) {
+      if (a.targetId === chairId) {
+        w.manualPayroll[chairId][dk].adelanto += Math.max(0, Number(a.amount) || 0);
+      }
+    });
+  });
+}
+
+function pullSingleChairPayroll(chairId) {
+  const c = MN.getChairMeta(chairId);
+  MN.confirmDialog('Jalar Silla ' + c.chairNumber + ' (' + c.barberName + ')', '¿Jalar todos los servicios, adicionales y vales de ' + c.barberName + ' (Lunes–Domingo) hacia esta tabla? Luego podrás editar cualquier número libremente.', function () {
+    const w = MN.getActiveWeek();
+    ensureManualPayroll(w);
+    pullChairDataIntoManual(w, chairId);
+    MN.logPassive('PULL_CHAIR_NOM', chairId + ' · ' + c.barberName);
+    MN.saveState();
+    renderNominasSheet();
+    MN.toast('Nómina de ' + c.barberName + ' jalada y lista para editar.', 'ok');
+  }, false);
+}
+
+function importPayrollFromChairsConfirm() {
+  MN.confirmDialog('Jalado Automático (4 Sillas + Vales)', '¿Jalar los servicios, adicionales y vales capturados en Lunes–Domingo hacia las tablas de Nómina? Cada silla cae en su propia tabla y todo sigue 100% editable.', function () {
+    const w = MN.getActiveWeek();
+    ensureManualPayroll(w);
+    MN.CHAIR_IDS.forEach(function (cid) { pullChairDataIntoManual(w, cid); });
+    w.receptionAdelantos = MN.createBlankDayNumbers();
+    MN.DAYS.forEach(function (dk) {
+      const dayObj = w.days[dk];
+      if (!dayObj) return;
+      (dayObj.adelantos || []).forEach(function (a) {
+        if (a.targetId === 'RECEPCION') w.receptionAdelantos[dk] += Math.max(0, Number(a.amount) || 0);
+      });
+    });
+    MN.logPassive('PULL_ALL_NOM', w.label);
+    MN.saveState();
+    renderNominasSheet();
+    MN.toast('Jalado automático listo. Puedes ajustar cualquier celda a mano.', 'ok');
+  }, false);
+}
+
+function clearBarberManualPayroll(chairId) {
+  const c = MN.getChairMeta(chairId);
+  MN.confirmDialog('Limpiar Nómina de ' + c.barberName, '¿Poner en cero esta tabla de nómina? (Tus días y tarifas no se borran).', function () {
+    const w = MN.getActiveWeek();
+    ensureManualPayroll(w);
+    w.manualPayroll[chairId] = MN.createBlankManualBarberWeek();
+    MN.logPassive('CLEAR_BARBER_NOM', c.barberName);
+    MN.saveState();
+    renderNominasSheet();
+    MN.toast('Tabla limpia.', 'warn');
+  }, true);
+}
+
+function clearReceptionManualPayroll() {
+  MN.confirmDialog('Limpiar Nómina de ' + MN.state.reception.name, '¿Poner en cero asistencias y vales de esta semana?', function () {
+    const w = MN.getActiveWeek();
+    w.receptionAttendance = MN.createBlankDayNumbers();
+    w.receptionAdelantos = MN.createBlankDayNumbers();
+    MN.logPassive('CLEAR_REC_NOM', w.label);
+    MN.saveState();
+    renderNominasSheet();
+    MN.toast('Nómina de recepción limpia.', 'warn');
+  }, true);
 }
 
 function onBarberRateEdit(chairId, rateKey, val) {
@@ -284,6 +427,7 @@ function onBarberRateEdit(chairId, rateKey, val) {
 
 function toggleReceptionDay(dayKey) {
   const w = MN.getActiveWeek();
+  ensureManualPayroll(w);
   w.receptionAttendance[dayKey] = (Number(w.receptionAttendance[dayKey]) || 0) >= 1 ? 0 : 1;
   MN.saveState();
   renderNominasSheet();
@@ -291,7 +435,16 @@ function toggleReceptionDay(dayKey) {
 
 function onReceptionDayInput(dayKey, val) {
   const w = MN.getActiveWeek();
+  ensureManualPayroll(w);
   w.receptionAttendance[dayKey] = Math.max(0, Number(val) || 0);
+  MN.saveState();
+  updatePayrollTotalsDOM();
+}
+
+function onReceptionAdelantoInput(dayKey, val) {
+  const w = MN.getActiveWeek();
+  ensureManualPayroll(w);
+  w.receptionAdelantos[dayKey] = Math.max(0, Number(val) || 0);
   MN.saveState();
   updatePayrollTotalsDOM();
 }
@@ -318,7 +471,7 @@ function printBarberPayroll80mm(chairId) {
     }).join('') +
     '<div class="p-line"></div>' +
     '<div class="p-row"><span>Subtotal Ganado:</span><span>' + MN.money(b.grossPay) + '</span></div>' +
-    '<div class="p-row"><span>- Adelantos Semana:</span><span>-' + MN.money(b.totals.adelanto) + '</span></div>' +
+    '<div class="p-row"><span>- Vales / Anticipos:</span><span>-' + MN.money(b.totals.adelanto) + '</span></div>' +
     '<div class="p-row p-bold"><span>NETO A RECIBIR:</span><span>' + MN.money(b.netPay) + '</span></div>' +
     '<div class="p-line"></div>' +
     '<div class="p-center" style="margin-top:16px;">________________________<br>Firma de Conformidad</div>';
@@ -336,7 +489,7 @@ function printReceptionPayroll80mm() {
     '<div class="p-row p-bold"><span>Puesto:</span><span>' + MN.esc(r.name) + '</span></div>' +
     '<div class="p-row"><span>Asistencias:</span><span>' + r.totalDays + ' dias x ' + MN.money(r.dailyRate) + '</span></div>' +
     '<div class="p-row"><span>Subtotal:</span><span>' + MN.money(r.grossPay) + '</span></div>' +
-    '<div class="p-row"><span>- Adelantos:</span><span>-' + MN.money(r.totalAdelantos) + '</span></div>' +
+    '<div class="p-row"><span>- Vales / Anticipos:</span><span>-' + MN.money(r.totalAdelantos) + '</span></div>' +
     '<div class="p-line"></div>' +
     '<div class="p-row p-bold"><span>NETO A RECIBIR:</span><span>' + MN.money(r.netPay) + '</span></div>' +
     '<div class="p-line"></div>' +
@@ -350,7 +503,6 @@ function printAllPayrollSummary80mm() {
   const barbers = MN.state.chairs.map(function (c) { return computeBarberPayroll(weekObj, c); });
   const rec = computeReceptionPayroll(weekObj);
   const totalPay = barbers.reduce(function (s, b) { return s + b.netPay; }, 0) + rec.netPay;
-
   const html =
     '<h2>RESUMEN SEMANAL</h2>' +
     '<div class="p-center">' + MN.esc(MN.state.branch.name) + '</div>' +
@@ -469,7 +621,10 @@ function renderConfigSheet() {
           '</div>' +
           '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
             '<button type="button" class="btn btn-sm ' + (p.sounds ? 'btn-ok' : 'btn-ghost') + '" onclick="setDesktopPref(\'sounds\',' + (!p.sounds) + ')">Sonidos: ' + (p.sounds ? 'ON' : 'OFF') + '</button>' +
-            '<button type="button" class="btn btn-sm ' + (p.snow ? 'btn-gold' : 'btn-ghost') + '" onclick="setDesktopPref(\'snow\',' + (!p.snow) + ')">Nieve Solsticio: ' + (p.snow ? 'ON' : 'OFF') + '</button>' +
+            '<button type="button" class="btn btn-sm ' + (p.excelColors !== false ? 'btn-ok' : 'btn-ghost') + '" onclick="setDesktopPref(\'excelColors\',' + (p.excelColors === false) + ')">Colores Sutiles: ' + (p.excelColors !== false ? 'ON' : 'OFF') + '</button>' +
+            '<button type="button" class="btn btn-sm ' + (p.snow ? 'btn-gold' : 'btn-ghost') + '" onclick="setDesktopPref(\'snow\',' + (!p.snow) + ')">Nieve y Estrellas: ' + (p.snow ? 'ON' : 'OFF') + '</button>' +
+            '<button type="button" class="btn btn-sm ' + (p.splashNavidad !== false ? 'btn-gold' : 'btn-ghost') + '" onclick="setDesktopPref(\'splashNavidad\',' + (p.splashNavidad === false) + ')">Portada Santa: ' + (p.splashNavidad !== false ? 'ON' : 'OFF') + '</button>' +
+            '<button type="button" class="btn btn-sm ' + (p.exitGuard !== false ? 'btn-ok' : 'btn-ghost') + '" onclick="setDesktopPref(\'exitGuard\',' + (p.exitGuard === false) + ')">Avisar al Salir: ' + (p.exitGuard !== false ? 'ON' : 'OFF') + '</button>' +
             '<button type="button" class="btn btn-sm btn-ghost" onclick="resetDesktopPrefs()">Restablecer Temas</button>' +
           '</div>' +
         '</div>' +
@@ -674,6 +829,7 @@ function applyDesktopPrefs() {
   root.setAttribute('data-pack', desktopPrefs.pack || 'gold');
   root.setAttribute('data-density', desktopPrefs.density || 'normal');
   root.setAttribute('data-snow', desktopPrefs.snow ? 'on' : 'off');
+  root.setAttribute('data-colors', desktopPrefs.excelColors !== false ? 'on' : 'off');
   const sBtn = document.getElementById('btnSolstice');
   if (sBtn) sBtn.className = 'btn btn-sm ' + (desktopPrefs.pack === 'solsticio' ? 'btn-gold' : 'btn-ghost');
   syncSolsticeSnow();
@@ -753,19 +909,37 @@ function syncSolsticeSnow() {
   resize();
   if (!window._mnSnowBound) { window.addEventListener('resize', resize); window._mnSnowBound = true; }
   if (!snowFlakes.length) {
-    for (let i = 0; i < 38; i++) {
+    for (let i = 0; i < 42; i++) {
+      const isStar = (i % 4 === 0);
       snowFlakes.push({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
-        r: 1.2 + Math.random() * 2.2,
-        vy: 0.4 + Math.random() * 0.8,
-        vx: -0.3 + Math.random() * 0.6,
-        o: 0.25 + Math.random() * 0.45
+        r: isStar ? (2.2 + Math.random() * 2.4) : (1.1 + Math.random() * 2.0),
+        vy: isStar ? (0.28 + Math.random() * 0.45) : (0.42 + Math.random() * 0.78),
+        vx: -0.25 + Math.random() * 0.5,
+        o: 0.28 + Math.random() * 0.45,
+        star: isStar,
+        phase: Math.random() * Math.PI * 2
       });
     }
   }
   if (snowRafId) return;
   const ctx = canvas.getContext('2d');
+  const drawStar4 = function (cx, cy, size, alpha) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    for (let k = 0; k < 4; k++) {
+      const a1 = (k * Math.PI) / 2;
+      const a2 = a1 + Math.PI / 4;
+      ctx.lineTo(Math.cos(a1) * size, Math.sin(a1) * size);
+      ctx.lineTo(Math.cos(a2) * (size * 0.32), Math.sin(a2) * (size * 0.32));
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(232,185,89,' + alpha + ')';
+    ctx.fill();
+    ctx.restore();
+  };
   const step = function () {
     if (!(desktopPrefs.pack === 'solsticio' && desktopPrefs.snow)) {
       snowRafId = null; ctx.clearRect(0, 0, canvas.width, canvas.height); return;
@@ -775,14 +949,20 @@ function syncSolsticeSnow() {
     for (let i = 0; i < snowFlakes.length; i++) {
       const f = snowFlakes[i];
       f.y += f.vy;
-      f.x += f.vx + Math.sin(f.y * 0.015) * 0.22;
-      if (f.y > canvas.height + 6) { f.y = -6; f.x = Math.random() * canvas.width; }
-      if (f.x > canvas.width + 6) f.x = -6;
-      if (f.x < -6) f.x = canvas.width + 6;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fillStyle = isLight ? ('rgba(185,28,28,' + (f.o * 0.35) + ')') : ('rgba(255,248,235,' + f.o + ')');
-      ctx.fill();
+      f.x += f.vx + Math.sin(f.y * 0.014) * 0.22;
+      f.phase += 0.045;
+      if (f.y > canvas.height + 8) { f.y = -8; f.x = Math.random() * canvas.width; }
+      if (f.x > canvas.width + 8) f.x = -8;
+      if (f.x < -8) f.x = canvas.width + 8;
+      if (f.star) {
+        const tw = f.o * (0.55 + 0.45 * Math.sin(f.phase));
+        drawStar4(f.x, f.y, f.r, isLight ? tw * 0.85 : tw);
+      } else {
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = isLight ? ('rgba(185,28,28,' + (f.o * 0.32) + ')') : ('rgba(255,248,235,' + f.o + ')');
+        ctx.fill();
+      }
     }
     snowRafId = requestAnimationFrame(step);
   };
@@ -821,6 +1001,38 @@ function bootstrap() {
   }
   MN.saveState();
   MN.switchSheet(MN.ui.tab);
+
+  const sp = document.getElementById('santaSplash');
+  const spName = document.getElementById('splashBranchName');
+  if (spName) spName.textContent = MN.state.branch.name || 'Mano Negra Barbería';
+  if (sp && desktopPrefs.splashNavidad !== false) {
+    sp.classList.add('show');
+    sp.setAttribute('aria-hidden', 'false');
+    const ent = document.getElementById('btnSplashEnter');
+    if (ent) setTimeout(function () { try { ent.focus(); } catch (e) {} }, 60);
+  }
+
+  window.addEventListener('pagehide', function () { MN.saveState(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') MN.saveState();
+  });
+  window.addEventListener('beforeunload', function (e) {
+    MN.saveState();
+    if (desktopPrefs.exitGuard !== false) {
+      e.preventDefault();
+      e.returnValue = '';
+      return '';
+    }
+  });
+}
+
+function closeSantaSplash() {
+  const sp = document.getElementById('santaSplash');
+  if (sp) {
+    sp.classList.remove('show');
+    sp.setAttribute('aria-hidden', 'true');
+  }
+  playUiSound('tap');
 }
 
 /* ---------------- EXPOSE MODULE 2 HANDLERS ---------------- */
@@ -829,10 +1041,19 @@ MN.renderConfigSheet = renderConfigSheet;
 MN.playUiSound = playUiSound;
 
 Object.assign(window, {
+  onManualPayrollEdit: onManualPayrollEdit,
+  onNomCellKeydown: onNomCellKeydown,
+  onRecCellKeydown: onRecCellKeydown,
+  pullSingleChairPayroll: pullSingleChairPayroll,
+  importPayrollFromChairsConfirm: importPayrollFromChairsConfirm,
+  clearBarberManualPayroll: clearBarberManualPayroll,
+  clearReceptionManualPayroll: clearReceptionManualPayroll,
   onBarberRateEdit: onBarberRateEdit,
   toggleReceptionDay: toggleReceptionDay,
   onReceptionDayInput: onReceptionDayInput,
+  onReceptionAdelantoInput: onReceptionAdelantoInput,
   onReceptionRateEdit: onReceptionRateEdit,
+  closeSantaSplash: closeSantaSplash,
   printBarberPayroll80mm: printBarberPayroll80mm,
   printReceptionPayroll80mm: printReceptionPayroll80mm,
   printAllPayrollSummary80mm: printAllPayrollSummary80mm,

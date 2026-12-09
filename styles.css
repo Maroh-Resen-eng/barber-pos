@@ -1,5 +1,5 @@
 /* =========================================================================
-   MANO NEGRA · PUNTO DE VENTA 4 SILLAS v2.0.0 (EXCEL PRO + TEMAS)
+   MANO NEGRA · PUNTO DE VENTA 4 SILLAS v2.1.0 (EXCEL PRO + TEMAS)
    ========================================================================= */
 :root{
   --bg:#0b0d11;
@@ -426,3 +426,193 @@ html[data-pack="solsticio"][data-snow="on"] #solsticeSnowCanvas{display:block;}
   #printArea .p-row{display:flex;justify-content:space-between;gap:6px;}
   #printArea .p-bold{font-weight:bold;}
 }
+
+
+/* =========================================================================
+   v2.1.0 · ÍCONOS SUTILES, PORTADA SANTA, CANDADO CAJA, COMBINADOS Y COLORES BAJITOS
+   ========================================================================= */
+.ic{
+  width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;vertical-align:middle;
+}
+.sheet-tab{display:inline-flex;align-items:center;gap:5px;}
+.save-pill{color:var(--ok);border-color:rgba(34,197,94,.35);display:inline-flex;align-items:center;gap:4px;}
+
+/* --- PORTADA NAVIDEÑA SANTA CLAUS --- */
+.splash-overlay{
+  position:fixed;inset:0;z-index:150;
+  background:radial-gradient(circle at 50% 35%, rgba(45,18,24,.94), rgba(8,10,14,.97));
+  backdrop-filter:blur(6px);
+  display:none;align-items:center;justify-content:center;padding:20px;
+}
+.splash-overlay.show{display:flex;}
+.splash-card{
+  background:var(--surface);border:1.5px solid rgba(232,185,89,.55);
+  border-radius:16px;padding:26px 28px;max-width:410px;width:100%;
+  text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.55);
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+}
+.splash-stars{color:#e8b959;font-size:14px;letter-spacing:3px;opacity:.9;}
+.santa-wrap{margin:4px 0;}
+.splash-hohoho{
+  font-size:26px;font-weight:900;color:#ef4444;letter-spacing:.5px;
+  text-shadow:0 2px 10px rgba(239,68,68,.25);
+}
+html[data-base="light"] .splash-hohoho{color:#b91c1c;}
+.splash-title{font-size:18px;font-weight:900;color:var(--text);}
+.splash-sub{font-size:13px;color:var(--muted);}
+.splash-enter-btn{
+  margin-top:8px;padding:10px 22px;font-size:14px;font-weight:900;
+  min-height:42px;border-radius:9px;width:100%;
+}
+.splash-hint{font-size:11px;color:var(--muted);margin-top:2px;}
+
+/* --- CANDADO SIN PIN EN BLOQUES DE EFECTIVO --- */
+.cash-block.is-locked .denom-mini-in{
+  opacity:.62;cursor:not-allowed;background:var(--surface);
+}
+.lock-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 7px;border-radius:5px;font-size:10.5px;font-weight:800;
+  border:1px solid var(--border);background:var(--surface-2);color:var(--muted);
+}
+.lock-badge.locked{
+  border-color:rgba(245,158,11,.55);background:var(--warn-bg);color:var(--warn);
+}
+
+/* --- COLORES SUTILES ESTILO EXCEL (BAJITOS, SIN TAPAR LOS TEMAS) --- */
+html[data-colors="on"] .cash-block{
+  padding:0;overflow:hidden;border-width:1px;
+}
+html[data-colors="on"] .cash-block > .denom-cols,
+html[data-colors="on"] .cash-block > .cb-body{padding:8px 10px;}
+html[data-colors="on"] .cash-block-title{
+  padding:7px 10px;margin:0;border-bottom:1px solid var(--border);
+  color:var(--text);
+}
+
+/* 4 Bloques de Caja con tintas muy suaves */
+html[data-colors="on"] .cb-fondo{border-color:rgba(204,114,68,.42);background:linear-gradient(180deg, rgba(204,114,68,.09), transparent 45%);}
+html[data-colors="on"] .cb-fondo .cash-block-title{background:rgba(204,114,68,.18);color:var(--text);}
+html[data-colors="on"] .cb-fondo .denom-col-head{background:rgba(204,114,68,.12);}
+
+html[data-colors="on"] .cb-monitoreo{border-color:rgba(217,169,78,.45);background:linear-gradient(180deg, rgba(217,169,78,.09), transparent 45%);}
+html[data-colors="on"] .cb-monitoreo .cash-block-title{background:rgba(217,169,78,.18);color:var(--text);}
+html[data-colors="on"] .cb-monitoreo .denom-col-head{background:rgba(217,169,78,.12);}
+
+html[data-colors="on"] .cb-siguiente{border-color:rgba(94,163,67,.42);background:linear-gradient(180deg, rgba(94,163,67,.09), transparent 45%);}
+html[data-colors="on"] .cb-siguiente .cash-block-title{background:rgba(94,163,67,.18);color:var(--text);}
+html[data-colors="on"] .cb-siguiente .denom-col-head{background:rgba(94,163,67,.12);}
+
+html[data-colors="on"] .cb-fondo .cash-block-foot,
+html[data-colors="on"] .cb-monitoreo .cash-block-foot,
+html[data-colors="on"] .cb-siguiente .cash-block-foot{
+  padding:7px 10px;border-top:1px solid rgba(34,197,94,.32);
+  background:rgba(34,197,94,.11);
+}
+html[data-colors="on"] .cb-fondo .cash-block-foot .val,
+html[data-colors="on"] .cb-monitoreo .cash-block-foot .val,
+html[data-colors="on"] .cb-siguiente .cash-block-foot .val{color:var(--ok);}
+
+html[data-colors="on"] .cb-gastos{border-color:rgba(224,134,25,.42);background:linear-gradient(180deg, rgba(224,134,25,.08), transparent 45%);}
+html[data-colors="on"] .cb-gastos .cash-block-title{background:rgba(224,134,25,.18);color:var(--text);}
+
+.cb-subbar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:4px 8px;border-radius:5px;margin-bottom:5px;
+  font-size:11px;font-weight:800;letter-spacing:.3px;
+  background:var(--surface-2);border:1px solid var(--border);
+}
+html[data-colors="on"] .cb-subbar-gastos{background:rgba(234,179,8,.13);border-color:rgba(234,179,8,.32);}
+html[data-colors="on"] .cb-subbar-vales{background:rgba(56,189,248,.13);border-color:rgba(56,189,248,.34);}
+.cb-cierre-head{
+  padding:4px 8px;border-radius:5px 5px 0 0;font-size:11px;font-weight:900;
+  text-align:center;letter-spacing:.45px;background:var(--surface-3);color:var(--text);
+}
+html[data-colors="on"] .cb-cierre-head{background:rgba(220,38,38,.22);border:1px solid rgba(220,38,38,.35);border-bottom:none;}
+html[data-colors="on"] .cb-gastos .cierre-summary{border-radius:0 0 8px 8px;}
+
+/* 4 Sillas con colores sutiles y diferenciables */
+html[data-colors="on"] .chair-S1{border-color:rgba(217,154,22,.45);}
+html[data-colors="on"] .chair-S1 .chair-sheet-head{background:rgba(217,154,22,.16);border-bottom:1px solid rgba(217,154,22,.32);}
+html[data-colors="on"] .chair-S1 .chair-num-tag{background:#d99a16;color:#111318;}
+html[data-colors="on"] .chair-S1 .excel-tbl tbody tr:nth-child(odd){background:rgba(217,154,22,.05);}
+
+html[data-colors="on"] .chair-S2{border-color:rgba(59,130,246,.45);}
+html[data-colors="on"] .chair-S2 .chair-sheet-head{background:rgba(59,130,246,.16);border-bottom:1px solid rgba(59,130,246,.32);}
+html[data-colors="on"] .chair-S2 .chair-num-tag{background:#3b82f6;color:#fff;}
+html[data-colors="on"] .chair-S2 .excel-tbl tbody tr:nth-child(odd){background:rgba(59,130,246,.05);}
+
+html[data-colors="on"] .chair-S3{border-color:rgba(92,163,65,.45);}
+html[data-colors="on"] .chair-S3 .chair-sheet-head{background:rgba(92,163,65,.16);border-bottom:1px solid rgba(92,163,65,.32);}
+html[data-colors="on"] .chair-S3 .chair-num-tag{background:#5ca341;color:#fff;}
+html[data-colors="on"] .chair-S3 .excel-tbl tbody tr:nth-child(odd){background:rgba(92,163,65,.05);}
+
+html[data-colors="on"] .chair-S4{border-color:rgba(168,85,247,.45);}
+html[data-colors="on"] .chair-S4 .chair-sheet-head{background:rgba(168,85,247,.16);border-bottom:1px solid rgba(168,85,247,.32);}
+html[data-colors="on"] .chair-S4 .chair-num-tag{background:#9333ea;color:#fff;}
+html[data-colors="on"] .chair-S4 .excel-tbl tbody tr:nth-child(odd){background:rgba(168,85,247,.05);}
+
+/* Columnas Efectivo (verde suave) y Transfe (azul suave) en las 4 sillas */
+html[data-colors="on"] .excel-tbl thead th.th-efec{background:rgba(34,197,94,.20);color:var(--ok);text-align:center;}
+html[data-colors="on"] .excel-tbl thead th.th-trf{background:rgba(56,189,248,.20);color:var(--info);text-align:center;}
+html[data-colors="on"] .excel-tbl td.col-efec{background:rgba(34,197,94,.08);}
+html[data-colors="on"] .excel-tbl td.col-efec input{border-color:rgba(34,197,94,.35);font-weight:800;}
+html[data-colors="on"] .excel-tbl td.col-trf{background:rgba(56,189,248,.08);}
+html[data-colors="on"] .excel-tbl td.col-trf input{border-color:rgba(56,189,248,.35);font-weight:800;}
+
+/* Colores espejo sutiles en Nóminas */
+html[data-colors="on"] .card.pay-S1{border-top:3px solid rgba(217,154,22,.8);}
+html[data-colors="on"] .card.pay-S1 .chair-num-tag{background:#d99a16;color:#111318;}
+html[data-colors="on"] .card.pay-S2{border-top:3px solid rgba(59,130,246,.8);}
+html[data-colors="on"] .card.pay-S2 .chair-num-tag{background:#3b82f6;color:#fff;}
+html[data-colors="on"] .card.pay-S3{border-top:3px solid rgba(92,163,65,.8);}
+html[data-colors="on"] .card.pay-S3 .chair-num-tag{background:#5ca341;color:#fff;}
+html[data-colors="on"] .card.pay-S4{border-top:3px solid rgba(168,85,247,.8);}
+html[data-colors="on"] .card.pay-S4 .chair-num-tag{background:#9333ea;color:#fff;}
+html[data-colors="on"] .card.pay-rec{border-top:3px solid rgba(20,184,166,.8);}
+
+/* --- SERVICIOS COMBINADOS (CHIPS + BOTÓN +) --- */
+.excel-tbl .col-svc{min-width:156px;}
+.svc-cell-row{display:flex;align-items:center;gap:3px;}
+.svc-cell-row select{flex:1;min-width:0;}
+.svc-plus-btn{padding:2px 7px;min-height:26px;font-size:12px;font-weight:900;flex-shrink:0;line-height:1;}
+.svc-extras-list{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px;}
+.svc-extra-chip{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 6px;border-radius:5px;font-size:10.5px;font-weight:800;
+  background:var(--gold-bg);border:1px solid var(--gold-dim);color:var(--text);
+}
+.svc-extra-chip button{
+  background:transparent;color:var(--err);padding:0 2px;font-size:11px;font-weight:900;min-height:auto;line-height:1;
+}
+.combo-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 12px;}
+@media (max-width:480px){.combo-picker-grid{grid-template-columns:1fr;}}
+.combo-opt-btn{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  padding:8px 10px;border-radius:7px;background:var(--surface-2);
+  border:1px solid var(--border);color:var(--text);font-size:12px;font-weight:700;text-align:left;
+}
+.combo-opt-btn:hover{border-color:var(--gold);background:var(--gold-bg);}
+.combo-opt-btn .price-tag{color:var(--gold);font-weight:900;white-space:nowrap;}
+.combo-active-box{
+  background:var(--surface-2);border:1px solid var(--border);border-radius:8px;
+  padding:8px 10px;margin-bottom:10px;
+}
+
+/* --- VALES DE ANTICIPO CON NOTA OPCIONAL --- */
+.vale-item{
+  display:grid;grid-template-columns:1fr 84px 72px 26px;gap:4px;align-items:center;font-size:12px;
+}
+.vale-item input,.vale-item select{padding:4px 5px;font-size:11.5px;}
+
+/* --- NÓMINAS LIBRES EDITABLES --- */
+.nom-tbl th,.nom-tbl td{padding:4px 4px;}
+.nom-in{width:54px;padding:4px 5px;font-size:12px;font-weight:800;text-align:center;border-radius:4px;}
+.nom-in-adv{width:68px;text-align:right;border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.08);}
+.nom-in-adv:focus{border-color:var(--err);}
+.nom-barber-in{
+  background:transparent;border:1px dashed transparent;font-weight:900;font-size:14px;
+  padding:2px 6px;width:155px;color:var(--text);
+}
+.nom-barber-in:hover,.nom-barber-in:focus{border-color:var(--gold);background:var(--surface-2);}

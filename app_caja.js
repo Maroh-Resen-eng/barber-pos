@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const STORAGE_KEY = 'MN_BARBER_4SILLAS_V2';
 const PREFS_KEY = 'MN_BARBER_DESKTOP_PREFS_V1';
 
@@ -119,12 +119,31 @@ function blankDenomMap() {
   return m;
 }
 
+function createBlankManualBarberWeek() {
+  const obj = {};
+  DAYS.forEach(function (dk) {
+    obj[dk] = { corte_barba: 0, wolf: 0, stile: 0, master: 0, adicional: 0, adelanto: 0 };
+  });
+  return obj;
+}
+
+function createBlankManualPayroll() {
+  const mp = {};
+  CHAIR_IDS.forEach(function (cid) { mp[cid] = createBlankManualBarberWeek(); });
+  return mp;
+}
+
+function createBlankDayNumbers() {
+  return { LUNES: 0, MARTES: 0, MIERCOLES: 0, JUEVES: 0, VIERNES: 0, SABADO: 0, DOMINGO: 0 };
+}
+
 function createDayData(dateIso) {
   return {
     date: dateIso || todayStr(),
     fondoInicial: blankDenomMap(),
     monitoreo: blankDenomMap(),
     fondoSiguiente: blankDenomMap(),
+    locks: { fondoInicial: false, monitoreo: false, fondoSiguiente: false },
     gastos: [],
     adelantos: [],
     chairs: { S1: [], S2: [], S3: [], S4: [] }
@@ -140,9 +159,9 @@ function createWeekData(mondayIso) {
     id: mondayIso,
     label: formatWeekLabel(mondayIso),
     days: days,
-    receptionAttendance: {
-      LUNES: 0, MARTES: 0, MIERCOLES: 0, JUEVES: 0, VIERNES: 0, SABADO: 0, DOMINGO: 0
-    }
+    manualPayroll: createBlankManualPayroll(),
+    receptionAttendance: createBlankDayNumbers(),
+    receptionAdelantos: createBlankDayNumbers()
   };
 }
 
@@ -237,6 +256,7 @@ function normalizeState(raw) {
         dd.fondoInicial = Object.assign(blankDenomMap(), dd.fondoInicial || {});
         dd.monitoreo = Object.assign(blankDenomMap(), dd.monitoreo || {});
         dd.fondoSiguiente = Object.assign(blankDenomMap(), dd.fondoSiguiente || {});
+        dd.locks = Object.assign({ fondoInicial: false, monitoreo: false, fondoSiguiente: false }, dd.locks || {});
         if (!Array.isArray(dd.gastos)) dd.gastos = [];
         if (!Array.isArray(dd.adelantos)) dd.adelantos = [];
         if (!dd.chairs || typeof dd.chairs !== 'object') dd.chairs = {};
@@ -244,10 +264,21 @@ function normalizeState(raw) {
           if (!Array.isArray(dd.chairs[cid])) dd.chairs[cid] = [];
         });
       });
-      w.receptionAttendance = Object.assign(
-        { LUNES: 0, MARTES: 0, MIERCOLES: 0, JUEVES: 0, VIERNES: 0, SABADO: 0, DOMINGO: 0 },
-        w.receptionAttendance || {}
-      );
+      if (!w.manualPayroll || typeof w.manualPayroll !== 'object') w.manualPayroll = {};
+      CHAIR_IDS.forEach(function (cid) {
+        if (!w.manualPayroll[cid] || typeof w.manualPayroll[cid] !== 'object') {
+          w.manualPayroll[cid] = createBlankManualBarberWeek();
+        } else {
+          DAYS.forEach(function (dk) {
+            w.manualPayroll[cid][dk] = Object.assign(
+              { corte_barba: 0, wolf: 0, stile: 0, master: 0, adicional: 0, adelanto: 0 },
+              w.manualPayroll[cid][dk] || {}
+            );
+          });
+        }
+      });
+      w.receptionAttendance = Object.assign(createBlankDayNumbers(), w.receptionAttendance || {});
+      w.receptionAdelantos = Object.assign(createBlankDayNumbers(), w.receptionAdelantos || {});
     });
   }
   return out;
@@ -275,6 +306,8 @@ function saveState() {
   try {
     MN.state.meta.updatedAt = new Date().toISOString();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(MN.state));
+    const sb = document.getElementById('hdrSaveBadge');
+    if (sb) sb.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg> Guardado ' + nowTimeStr();
   } catch (e) {
     toast('Error al guardar en memoria local (espacio insuficiente).', 'err');
   }
@@ -394,7 +427,7 @@ function calcChairTotals(rows) {
     const t = Math.max(0, Number(r.transfer) || 0);
     cash += c;
     transfer += t;
-    if (r.serviceName || r.client || c > 0 || t > 0) count++;
+    if (r.serviceName || (Array.isArray(r.extras) && r.extras.length) || r.client || c > 0 || t > 0) count++;
   });
   return { cash: cash, transfer: transfer, total: cash + transfer, count: count };
 }
@@ -540,27 +573,36 @@ function renderCurrentSheet() {
 }
 
 /* ---------------- RENDER DAY SHEET (4 CASH BLOCKS + 4 CHAIRS) ---------------- */
-function renderDenomBlockHtml(blockKey, title, denomMap, extraBtnHtml) {
+function renderDenomBlockHtml(blockKey, title, denomMap, extraBtnHtml, colorClass, isLocked) {
   const sum = sumDenoms(denomMap);
+  const disAttr = isLocked ? ' disabled' : '';
+  const lockIcon = isLocked
+    ? '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+    : '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>';
+
   const renderCol = function (list) {
     return list.map(function (d) {
       const qty = Math.max(0, Number(denomMap[d.key]) || 0);
       const sub = qty * d.val;
       return '<div class="denom-mini-row">' +
         '<span class="denom-mini-lbl">' + d.lbl + '</span>' +
-        '<input type="number" min="0" step="1" class="denom-mini-in" value="' + qty + '" ' +
-          'oninput="onDenomInput(\'' + blockKey + '\',\'' + d.key + '\',this.value)">' +
+        '<input type="number" min="0" step="1" class="denom-mini-in" id="din_' + blockKey + '_' + d.key + '" value="' + qty + '"' + disAttr + ' ' +
+          'oninput="onDenomInput(\'' + blockKey + '\',\'' + d.key + '\',this.value)" ' +
+          'onkeydown="onDenomKeydown(event,\'' + blockKey + '\',\'' + d.key + '\')">' +
         '<span class="denom-mini-sub' + (sub > 0 ? ' nz' : '') + '" id="dsub_' + blockKey + '_' + d.key + '">' + moneyShort(sub) + '</span>' +
       '</div>';
     }).join('');
   };
 
-  return '<div class="cash-block">' +
+  return '<div class="cash-block ' + (colorClass || '') + (isLocked ? ' is-locked' : '') + '">' +
     '<div class="cash-block-title">' +
       '<span>' + title + '</span>' +
-      '<div style="display:flex;gap:4px;">' +
+      '<div style="display:flex;gap:4px;align-items:center;">' +
+        '<button type="button" class="lock-badge' + (isLocked ? ' locked' : '') + '" title="' + (isLocked ? 'Bloqueado (clic para desbloquear sin código)' : 'Clic para bloquear contra errores de dedo') + '" onclick="toggleCashBlockLock(\'' + blockKey + '\')">' +
+          lockIcon + (isLocked ? ' Desbloquear' : ' Fijar') +
+        '</button>' +
         (extraBtnHtml || '') +
-        '<button type="button" class="btn btn-xs btn-ghost" title="Poner en cero" onclick="clearDenomBlock(\'' + blockKey + '\')">0</button>' +
+        '<button type="button" class="btn btn-xs btn-ghost" title="Poner en cero"' + disAttr + ' onclick="clearDenomBlock(\'' + blockKey + '\')">0</button>' +
       '</div>' +
     '</div>' +
     '<div class="denom-cols">' +
@@ -597,45 +639,51 @@ function renderGastosAdelantosBlockHtml(dayObj, sm) {
 
   const adelantosHtml = dayObj.adelantos.length
     ? dayObj.adelantos.map(function (a, idx) {
-        return '<div class="mini-item">' +
+        return '<div class="vale-item">' +
           '<select onchange="onAdelantoEdit(' + idx + ',\'targetId\',this.value)">' +
             targetOptions.map(function (t) {
               return '<option value="' + esc(t.id) + '"' + (a.targetId === t.id ? ' selected' : '') + '>' + esc(t.label) + '</option>';
             }).join('') +
           '</select>' +
+          '<input placeholder="Nota vale" value="' + esc(a.note || '') + '" oninput="onAdelantoEdit(' + idx + ',\'note\',this.value)">' +
           '<input type="number" min="0" step="1" value="' + (Number(a.amount) || 0) + '" oninput="onAdelantoEdit(' + idx + ',\'amount\',this.value)">' +
-          '<button type="button" class="btn btn-xs btn-err" title="Quitar adelanto" onclick="deleteAdelantoRow(' + idx + ')">✕</button>' +
+          '<button type="button" class="btn btn-xs btn-err" title="Quitar vale" onclick="deleteAdelantoRow(' + idx + ')">✕</button>' +
         '</div>';
       }).join('')
-    : '<div style="font-size:11.5px;color:var(--muted);padding:4px 0;">Sin adelantos hoy.</div>';
+    : '<div style="font-size:11.5px;color:var(--muted);padding:4px 0;">Sin vales de anticipo hoy.</div>';
 
   const diffColor = Math.abs(sm.diffCash) < 0.01 ? 'var(--ok)' : (sm.diffCash < 0 ? 'var(--err)' : 'var(--gold)');
   const diffTag = Math.abs(sm.diffCash) < 0.01 ? 'CUADRADO' : (sm.diffCash < 0 ? 'FALTANTE' : 'SOBRANTE');
 
-  return '<div class="cash-block">' +
-    '<div class="cash-block-title"><span>GASTOS, ADELANTOS Y CIERRE</span></div>' +
+  return '<div class="cash-block cb-gastos">' +
+    '<div class="cash-block-title"><span>4. GASTOS, VALES Y CIERRE</span></div>' +
+    '<div class="cb-body" style="display:flex;flex-direction:column;gap:8px;flex:1;">' +
     '<div>' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-        '<span style="font-size:11px;font-weight:800;color:var(--muted);">REGISTRO DE GASTOS</span>' +
+      '<div class="cb-subbar cb-subbar-gastos">' +
+        '<span>REGISTRO DE GASTOS</span>' +
         '<button type="button" class="btn btn-xs btn-ghost" onclick="addGastoRow()">+ Gasto</button>' +
       '</div>' +
       '<div class="mini-list">' + gastosHtml + '</div>' +
     '</div>' +
-    '<div style="border-top:1px dashed var(--border);padding-top:6px;">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-        '<span style="font-size:11px;font-weight:800;color:var(--muted);">ADELANTOS (SE RESTAN EN NÓMINA)</span>' +
-        '<button type="button" class="btn btn-xs btn-gold" onclick="addAdelantoRow()">+ Adelanto</button>' +
+    '<div>' +
+      '<div class="cb-subbar cb-subbar-vales">' +
+        '<span>VALES DE ANTICIPO</span>' +
+        '<button type="button" class="btn btn-xs btn-gold" onclick="addAdelantoRow()">+ Vale</button>' +
       '</div>' +
       '<div class="mini-list">' + adelantosHtml + '</div>' +
     '</div>' +
-    '<div class="cierre-summary" style="margin-top:auto;">' +
-      '<div class="cierre-row"><span>Sub Total Efectivo Esperado:</span><b id="csExpected">' + money(sm.expectedCash) + '</b></div>' +
-      '<div class="cierre-row"><span>Total Gastos + Adelantos:</span><b id="csTotalOut" style="color:var(--warn);">' + money(sm.totalOut) + '</b></div>' +
-      '<div class="cierre-row"><span>Retiro (Monitoreo − Fondo Sig.):</span><b id="csWithdraw" style="color:var(--ok);">' + money(sm.ownerWithdraw) + '</b></div>' +
-      '<div class="cierre-row big">' +
-        '<span>DIFERENCIA CAJA:</span>' +
-        '<span id="csDiff" style="color:' + diffColor + ';">' + (sm.diffCash >= 0 ? '+' : '') + money(sm.diffCash) + ' (' + diffTag + ')</span>' +
+    '<div style="margin-top:auto;">' +
+      '<div class="cb-cierre-head">CIERRE DE CAJA</div>' +
+      '<div class="cierre-summary">' +
+        '<div class="cierre-row"><span>Sub Total Efectivo Esperado:</span><b id="csExpected">' + money(sm.expectedCash) + '</b></div>' +
+        '<div class="cierre-row"><span>Total Gastos + Vales:</span><b id="csTotalOut" style="color:var(--warn);">' + money(sm.totalOut) + '</b></div>' +
+        '<div class="cierre-row"><span>Retiro (Monitoreo − Fondo Sig.):</span><b id="csWithdraw" style="color:var(--ok);">' + money(sm.ownerWithdraw) + '</b></div>' +
+        '<div class="cierre-row big">' +
+          '<span>DIFERENCIA CAJA:</span>' +
+          '<span id="csDiff" style="color:' + diffColor + ';">' + (sm.diffCash >= 0 ? '+' : '') + money(sm.diffCash) + ' (' + diffTag + ')</span>' +
+        '</div>' +
       '</div>' +
+    '</div>' +
     '</div>' +
   '</div>';
 }
@@ -657,35 +705,49 @@ function renderChairTableHtml(chairMeta, rows, chairTot) {
           return '<option value="' + esc(d) + '"' + ((r.drink || drinks[0]) === d ? ' selected' : '') + '>' + esc(d) + '</option>';
         }).join('');
 
+        const extras = Array.isArray(r.extras) ? r.extras : [];
+        const extrasHtml = extras.length
+          ? '<div class="svc-extras-list">' + extras.map(function (ex, eIdx) {
+              return '<span class="svc-extra-chip">+ ' + esc(ex.name) + ' (' + moneyShort(ex.price) + ')' +
+                '<button type="button" title="Quitar adicional" onclick="removeRowExtra(\'' + cid + '\',' + idx + ',' + eIdx + ')">×</button></span>';
+            }).join('') + '</div>'
+          : '';
+
         return '<tr>' +
-          '<td class="col-time"><input type="time" value="' + esc(r.start || '') + '" oninput="onChairRowEdit(\'' + cid + '\',' + idx + ',\'start\',this.value)"></td>' +
-          '<td class="col-client"><input placeholder="Cliente" value="' + esc(r.client || '') + '" oninput="onChairRowEdit(\'' + cid + '\',' + idx + ',\'client\',this.value)"></td>' +
-          '<td class="col-svc"><select onchange="onChairServiceSelect(\'' + cid + '\',' + idx + ',this.value)">' + svcOpts + '</select></td>' +
-          '<td class="col-num"><input type="number" min="0" step="1" id="rcash_' + cid + '_' + idx + '" value="' + (Number(r.cash) || 0) + '" oninput="onChairRowEdit(\'' + cid + '\',' + idx + ',\'cash\',this.value)"></td>' +
-          '<td class="col-num"><input type="number" min="0" step="1" id="rtrf_' + cid + '_' + idx + '" value="' + (Number(r.transfer) || 0) + '" oninput="onChairRowEdit(\'' + cid + '\',' + idx + ',\'transfer\',this.value)"></td>' +
-          '<td class="col-drink"><select onchange="onChairRowEdit(\'' + cid + '\',' + idx + ',\'drink\',this.value)">' + drinkOpts + '</select></td>' +
-          '<td class="col-time"><div style="display:flex;gap:2px;"><input type="time" id="rend_' + cid + '_' + idx + '" value="' + esc(r.end || '') + '" oninput="onChairRowEdit(\'' + cid + '\',' + idx + ',\'end\',this.value)">' +
+          '<td class="col-time"><input type="time" id="rstart_' + cid + '_' + idx + '" value="' + esc(r.start || '') + '" oninput="onChairRowEdit(\'' + cid + '\',' + idx + ',\'start\',this.value)" onkeydown="onChairCellKeydown(event,\'' + cid + '\',' + idx + ',\'start\')"></td>' +
+          '<td class="col-client"><input placeholder="Cliente" id="rclient_' + cid + '_' + idx + '" value="' + esc(r.client || '') + '" oninput="onChairRowEdit(\'' + cid + '\',' + idx + ',\'client\',this.value)" onkeydown="onChairCellKeydown(event,\'' + cid + '\',' + idx + ',\'client\')"></td>' +
+          '<td class="col-svc">' +
+            '<div class="svc-cell-row">' +
+              '<select id="rsvc_' + cid + '_' + idx + '" onchange="onChairServiceSelect(\'' + cid + '\',' + idx + ',this.value)" onkeydown="onChairCellKeydown(event,\'' + cid + '\',' + idx + ',\'svc\')">' + svcOpts + '</select>' +
+              '<button type="button" class="btn btn-xs btn-gold svc-plus-btn" title="Agregar adicional (ej. Corte + Cejas)" onclick="openRowExtrasModal(\'' + cid + '\',' + idx + ')">+</button>' +
+            '</div>' +
+            extrasHtml +
+          '</td>' +
+          '<td class="col-num col-efec"><input type="number" min="0" step="1" id="rcash_' + cid + '_' + idx + '" value="' + (Number(r.cash) || 0) + '" oninput="onChairRowEdit(\'' + cid + '\',' + idx + ',\'cash\',this.value)" onkeydown="onChairCellKeydown(event,\'' + cid + '\',' + idx + ',\'cash\')"></td>' +
+          '<td class="col-num col-trf"><input type="number" min="0" step="1" id="rtrf_' + cid + '_' + idx + '" value="' + (Number(r.transfer) || 0) + '" oninput="onChairRowEdit(\'' + cid + '\',' + idx + ',\'transfer\',this.value)" onkeydown="onChairCellKeydown(event,\'' + cid + '\',' + idx + ',\'trf\')"></td>' +
+          '<td class="col-drink"><select id="rdrink_' + cid + '_' + idx + '" onchange="onChairRowEdit(\'' + cid + '\',' + idx + ',\'drink\',this.value)" onkeydown="onChairCellKeydown(event,\'' + cid + '\',' + idx + ',\'drink\')">' + drinkOpts + '</select></td>' +
+          '<td class="col-time"><div style="display:flex;gap:2px;"><input type="time" id="rend_' + cid + '_' + idx + '" value="' + esc(r.end || '') + '" oninput="onChairRowEdit(\'' + cid + '\',' + idx + ',\'end\',this.value)" onkeydown="onChairCellKeydown(event,\'' + cid + '\',' + idx + ',\'end\')">' +
             '<button type="button" class="btn btn-xs btn-ghost" title="Marcar hora actual" onclick="stampRowEnd(\'' + cid + '\',' + idx + ')">✓</button></div></td>' +
           '<td class="col-act"><button type="button" class="btn btn-xs btn-err" title="Eliminar fila" onclick="deleteChairRow(\'' + cid + '\',' + idx + ')">✕</button></td>' +
         '</tr>';
       }).join('')
     : '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:14px;">Sin servicios aún. Pulsa <b>+ Servicio</b> para agregar fila.</td></tr>';
 
-  return '<div class="chair-sheet">' +
+  return '<div class="chair-sheet chair-' + cid + '">' +
     '<div class="chair-sheet-head">' +
       '<div class="chair-name-wrap">' +
         '<span class="chair-num-tag">SILLA ' + chairMeta.chairNumber + '</span>' +
-        '<input class="chair-name-in" value="' + esc(chairMeta.barberName) + '" title="Clic para cambiar nombre del barbero" oninput="onChairBarberRename(\'' + cid + '\',this.value)">' +
+        '<input class="chair-name-in" value="' + esc(chairMeta.barberName) + '" title="Clic para cambiar nombre del barbero (se sincroniza con Nóminas)" oninput="onChairBarberRename(\'' + cid + '\',this.value)">' +
       '</div>' +
       '<div style="display:flex;gap:5px;">' +
         '<button type="button" class="btn btn-xs btn-ok" onclick="addChairRow(\'' + cid + '\', true)">+ Servicio (Ahora)</button>' +
-        '<button type="button" class="btn btn-xs btn-ghost" onclick="addChairRow(\'' + cid + '\', false)">+ Fila vacía</button>' +
+        '<button type="button" class="btn btn-xs btn-ghost" onclick="addChairRow(\'' + cid + '\', false)">+ Fila</button>' +
       '</div>' +
     '</div>' +
     '<div class="table-wrap">' +
       '<table class="excel-tbl">' +
         '<thead><tr>' +
-          '<th>Inicio</th><th>Cliente</th><th>Servicio</th><th>Efectivo</th><th>Transfe</th><th>Bebida</th><th>Finalizó</th><th></th>' +
+          '<th>Inicio</th><th>Cliente</th><th>Servicio</th><th class="th-efec">Efectivo</th><th class="th-trf">Transfe</th><th>Bebida</th><th>Finalizó</th><th></th>' +
         '</tr></thead>' +
         '<tbody>' + rowsHtml + '</tbody>' +
       '</table>' +
@@ -709,12 +771,13 @@ function renderDaySheet(dayKey) {
     ? '<button type="button" class="btn btn-xs btn-gold" title="Copiar este fondo como Fondo Inicial de ' + DAY_LABELS[nextDayKey] + '" onclick="copyFundToNextDay(\'' + dayKey + '\',\'' + nextDayKey + '\')">→ ' + DAY_LABELS[nextDayKey].slice(0, 3) + '</button>'
     : '';
 
+  const locks = dayObj.locks || { fondoInicial: false, monitoreo: false, fondoSiguiente: false };
   const cashBlocksHtml = MN.ui.cashBlocksCollapsed
     ? ''
     : '<div class="cash-blocks-grid">' +
-        renderDenomBlockHtml('fondoInicial', '1. FONDO DE CAJA FÍSICO', dayObj.fondoInicial, '') +
-        renderDenomBlockHtml('monitoreo', '2. MONITOREO EFECTIVO EN CAJA', dayObj.monitoreo, '') +
-        renderDenomBlockHtml('fondoSiguiente', '3. FONDO PARA DÍA SIGUIENTE', dayObj.fondoSiguiente, copyNextBtn) +
+        renderDenomBlockHtml('fondoInicial', '1. FONDO DE CAJA FÍSICO', dayObj.fondoInicial, '', 'cb-fondo', !!locks.fondoInicial) +
+        renderDenomBlockHtml('monitoreo', '2. MONITOREO EFECTIVO EN CAJA', dayObj.monitoreo, '', 'cb-monitoreo', !!locks.monitoreo) +
+        renderDenomBlockHtml('fondoSiguiente', '3. FONDO PARA DÍA SIGUIENTE', dayObj.fondoSiguiente, copyNextBtn, 'cb-siguiente', !!locks.fondoSiguiente) +
         renderGastosAdelantosBlockHtml(dayObj, sm) +
       '</div>';
 
@@ -818,16 +881,30 @@ function onDayDateChange(val) {
   saveState();
 }
 
+function toggleCashBlockLock(blockKey) {
+  const dayObj = getActiveDay();
+  if (!dayObj.locks) dayObj.locks = { fondoInicial: false, monitoreo: false, fondoSiguiente: false };
+  dayObj.locks[blockKey] = !dayObj.locks[blockKey];
+  saveState();
+  renderDaySheet(MN.ui.tab);
+  toast(dayObj.locks[blockKey] ? 'Bloque fijado contra cambios accidentales.' : 'Bloque desbloqueado para editar.', 'ok');
+}
+
 function onDenomInput(blockKey, denomKey, val) {
   const dayObj = getActiveDay();
+  if (dayObj.locks && dayObj.locks[blockKey]) return;
   dayObj[blockKey][denomKey] = Math.max(0, Math.floor(Number(val) || 0));
   saveState();
   updateDayTotalsDOM();
 }
 
 function clearDenomBlock(blockKey) {
+  const dayObj = getActiveDay();
+  if (dayObj.locks && dayObj.locks[blockKey]) {
+    toast('Desbloquea el candado primero para limpiar este bloque.', 'warn');
+    return;
+  }
   confirmDialog('Limpiar Conteo', '¿Poner en cero las monedas y billetes de este bloque?', function () {
-    const dayObj = getActiveDay();
     dayObj[blockKey] = blankDenomMap();
     logPassive('CLEAR_CASH_BLOCK', MN.ui.tab + ' · ' + blockKey);
     saveState();
@@ -881,6 +958,7 @@ function addAdelantoRow() {
     id: uid('ADL'),
     targetId: firstChair.id,
     targetName: firstChair.barberName,
+    note: '',
     amount: 0
   });
   saveState();
@@ -893,6 +971,8 @@ function onAdelantoEdit(idx, field, val) {
   if (!a) return;
   if (field === 'amount') {
     a.amount = Math.max(0, Number(val) || 0);
+  } else if (field === 'note') {
+    a.note = String(val);
   } else if (field === 'targetId') {
     a.targetId = val;
     if (val === 'RECEPCION') {
@@ -926,7 +1006,49 @@ function onChairBarberRename(chairId, newName) {
   saveState();
 }
 
-function addChairRow(chairId, withNowTime) {
+function getRowCatalogTotal(r) {
+  let total = 0;
+  if (r.serviceId && r.serviceId !== '__CUSTOM__') {
+    const mainSvc = MN.state.catalog.services.find(function (s) { return s.id === r.serviceId; });
+    if (mainSvc) total += Math.max(0, Number(mainSvc.price) || 0);
+  }
+  if (Array.isArray(r.extras)) {
+    r.extras.forEach(function (ex) { total += Math.max(0, Number(ex.price) || 0); });
+  }
+  return total;
+}
+
+function applyRowPriceDelta(r, prevCatalogTotal, newCatalogTotal, chairId, idx) {
+  const delta = newCatalogTotal - prevCatalogTotal;
+  const curCash = Math.max(0, Number(r.cash) || 0);
+  const curTrf = Math.max(0, Number(r.transfer) || 0);
+  if (curCash === 0 && curTrf === 0) {
+    r.cash = Math.max(0, newCatalogTotal);
+  } else if (curTrf === 0) {
+    r.cash = Math.max(0, curCash + delta);
+  } else if (curCash === 0) {
+    r.transfer = Math.max(0, curTrf + delta);
+  } else {
+    r.cash = Math.max(0, curCash + delta);
+  }
+  const cashInp = document.getElementById('rcash_' + chairId + '_' + idx);
+  const trfInp = document.getElementById('rtrf_' + chairId + '_' + idx);
+  if (cashInp) cashInp.value = r.cash;
+  if (trfInp) trfInp.value = r.transfer;
+}
+
+function focusChairCell(chairId, idx, field) {
+  const idMap = { start: 'rstart_', client: 'rclient_', svc: 'rsvc_', cash: 'rcash_', trf: 'rtrf_', drink: 'rdrink_', end: 'rend_' };
+  const el = document.getElementById((idMap[field] || 'rclient_') + chairId + '_' + idx);
+  if (el) {
+    el.focus();
+    if (typeof el.select === 'function' && (el.type === 'text' || el.type === 'number' || !el.type)) {
+      try { el.select(); } catch (e) {}
+    }
+  }
+}
+
+function addChairRow(chairId, withNowTime, focusField) {
   const dayObj = getActiveDay();
   dayObj.chairs[chairId].push({
     id: uid('SVC'),
@@ -935,20 +1057,56 @@ function addChairRow(chairId, withNowTime) {
     serviceId: '',
     serviceName: '',
     rateKey: '',
+    extras: [],
     cash: 0,
     transfer: 0,
     drink: MN.state.catalog.drinks[0] || 'Sin bebida',
     end: ''
   });
+  const newIdx = dayObj.chairs[chairId].length - 1;
   saveState();
   renderDaySheet(MN.ui.tab);
+  focusChairCell(chairId, newIdx, focusField || 'client');
   if (typeof MN.playUiSound === 'function') MN.playUiSound('tap');
+}
+
+function onChairCellKeydown(e, chairId, idx, field) {
+  const dayObj = getActiveDay();
+  const rows = dayObj.chairs[chairId] || [];
+  const isEnter = (e.key === 'Enter');
+  const isArrowUp = (e.key === 'ArrowUp' && field === 'client');
+  const isArrowDown = (e.key === 'ArrowDown' && field === 'client');
+  if (!isEnter && !isArrowUp && !isArrowDown) return;
+  e.preventDefault();
+  if ((isEnter && e.shiftKey) || isArrowUp) {
+    if (idx > 0) focusChairCell(chairId, idx - 1, field);
+    return;
+  }
+  if (idx + 1 < rows.length) {
+    focusChairCell(chairId, idx + 1, field);
+  } else {
+    addChairRow(chairId, false, field);
+  }
+}
+
+function onDenomKeydown(e, blockKey, denomKey) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const ordered = COINS.concat(BILLS).map(function (d) { return d.key; });
+  const pos = ordered.indexOf(denomKey);
+  if (pos < 0) return;
+  const nextPos = e.shiftKey ? pos - 1 : pos + 1;
+  if (nextPos >= 0 && nextPos < ordered.length) {
+    const el = document.getElementById('din_' + blockKey + '_' + ordered[nextPos]);
+    if (el && !el.disabled) { el.focus(); try { el.select(); } catch (err) {} }
+  }
 }
 
 function onChairServiceSelect(chairId, idx, serviceId) {
   const dayObj = getActiveDay();
   const r = dayObj.chairs[chairId][idx];
   if (!r) return;
+  const prevTotal = getRowCatalogTotal(r);
   if (serviceId === '__CUSTOM__') {
     r.serviceId = '__CUSTOM__';
     r.serviceName = 'Personalizado';
@@ -959,20 +1117,142 @@ function onChairServiceSelect(chairId, idx, serviceId) {
       r.serviceId = svc.id;
       r.serviceName = svc.name;
       r.rateKey = svc.rateKey || '';
-      if ((Number(r.cash) || 0) === 0 && (Number(r.transfer) || 0) === 0) {
-        r.cash = Number(svc.price) || 0;
-        const cashInp = document.getElementById('rcash_' + chairId + '_' + idx);
-        if (cashInp) cashInp.value = r.cash;
-      }
     } else {
       r.serviceId = '';
       r.serviceName = '';
       r.rateKey = '';
     }
   }
+  const newTotal = getRowCatalogTotal(r);
+  if (serviceId !== '__CUSTOM__') {
+    applyRowPriceDelta(r, prevTotal, newTotal, chairId, idx);
+  }
   saveState();
   updateDayTotalsDOM();
   if (typeof MN.playUiSound === 'function') MN.playUiSound('cash');
+}
+
+function renderRowExtrasModalBody(chairId, idx) {
+  const dayObj = getActiveDay();
+  const r = dayObj.chairs[chairId][idx];
+  if (!r) return '';
+  if (!Array.isArray(r.extras)) r.extras = [];
+  const mainSvc = MN.state.catalog.services.find(function (s) { return s.id === r.serviceId; });
+  const combinedTotal = getRowCatalogTotal(r);
+  const adicionales = MN.state.catalog.services.filter(function (s) { return s.rateKey === 'adicional'; });
+  const principales = MN.state.catalog.services.filter(function (s) { return s.rateKey !== 'adicional'; });
+
+  const activeChipsHtml =
+    (mainSvc
+      ? '<span class="svc-extra-chip" style="border-color:var(--ok);">Base: ' + esc(mainSvc.name) + ' (' + moneyShort(mainSvc.price) + ')</span>'
+      : '<span style="font-size:11.5px;color:var(--muted);">Sin servicio base seleccionado aún.</span>') +
+    r.extras.map(function (ex, eIdx) {
+      return '<span class="svc-extra-chip">+ ' + esc(ex.name) + ' (' + moneyShort(ex.price) + ')' +
+        '<button type="button" onclick="removeRowExtraModal('' + chairId + '',' + idx + ',' + eIdx + ')">×</button></span>';
+    }).join('');
+
+  const renderBtns = function (list) {
+    return list.map(function (s) {
+      return '<button type="button" class="combo-opt-btn" onclick="addCatalogExtraToRow('' + chairId + '',' + idx + ','' + esc(s.id) + '')">' +
+        '<span>+ ' + esc(s.name) + '</span><span class="price-tag">' + moneyShort(s.price) + '</span>' +
+      '</button>';
+    }).join('');
+  };
+
+  return '<div class="combo-active-box">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+        '<span style="font-size:11px;font-weight:800;color:var(--muted);">SERVICIOS EN ESTA FILA (' + esc(r.client || 'Cliente') + ')</span>' +
+        '<span style="font-size:14px;font-weight:900;color:var(--gold);">Total: ' + money(combinedTotal) + '</span>' +
+      '</div>' +
+      '<div class="svc-extras-list">' + activeChipsHtml + '</div>' +
+    '</div>' +
+    (adicionales.length
+      ? '<div style="font-size:11px;font-weight:800;color:var(--gold);text-transform:uppercase;">Adicionales Rápidos (1 clic · suma precio y nómina)</div>' +
+        '<div class="combo-picker-grid">' + renderBtns(adicionales) + '</div>'
+      : '') +
+    (principales.length
+      ? '<div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;">Otros Servicios / Paquetes</div>' +
+        '<div class="combo-picker-grid">' + renderBtns(principales) + '</div>'
+      : '') +
+    '<div style="border-top:1px dashed var(--border);padding-top:10px;margin-top:6px;">' +
+      '<div style="font-size:11px;font-weight:800;color:var(--muted);margin-bottom:6px;">EXTRA LIBRE PERSONALIZADO</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 74px 108px auto;gap:5px;align-items:center;">' +
+        '<input id="cxName" placeholder="Ej. Diseño / Pomada">' +
+        '<input type="number" min="0" step="1" id="cxPrice" placeholder="$">' +
+        '<select id="cxRate"><option value="">Sin nómina</option>' +
+          RATE_KEYS.map(function (rk) { return '<option value="' + rk.key + '">' + rk.label + '</option>'; }).join('') +
+        '</select>' +
+        '<button type="button" class="btn btn-sm btn-gold" onclick="addCustomExtraToRow('' + chairId + '',' + idx + ')">+ Añadir</button>' +
+      '</div>' +
+    '</div>';
+}
+
+function openRowExtrasModal(chairId, idx) {
+  const chairMeta = getChairMeta(chairId);
+  openModal({
+    title: 'Agregar Adicional / Combinar · ' + chairMeta.barberName,
+    bodyHtml: '<div id="rowExtrasModalWrap">' + renderRowExtrasModalBody(chairId, idx) + '</div>',
+    footerHtml: '<button type="button" class="btn btn-ok" onclick="closeModal()">Listo</button>'
+  });
+}
+
+function addCatalogExtraToRow(chairId, idx, serviceId) {
+  const dayObj = getActiveDay();
+  const r = dayObj.chairs[chairId][idx];
+  const svc = MN.state.catalog.services.find(function (s) { return s.id === serviceId; });
+  if (!r || !svc) return;
+  if (!Array.isArray(r.extras)) r.extras = [];
+  const prevTotal = getRowCatalogTotal(r);
+  if (!r.serviceId) {
+    r.serviceId = svc.id;
+    r.serviceName = svc.name;
+    r.rateKey = svc.rateKey || '';
+  } else {
+    r.extras.push({ id: uid('EXT'), serviceId: svc.id, name: svc.name, price: Math.max(0, Number(svc.price) || 0), rateKey: svc.rateKey || '' });
+  }
+  applyRowPriceDelta(r, prevTotal, getRowCatalogTotal(r), chairId, idx);
+  saveState();
+  renderDaySheet(MN.ui.tab);
+  const wrap = document.getElementById('rowExtrasModalWrap');
+  if (wrap) wrap.innerHTML = renderRowExtrasModalBody(chairId, idx);
+  if (typeof MN.playUiSound === 'function') MN.playUiSound('cash');
+}
+
+function addCustomExtraToRow(chairId, idx) {
+  const dayObj = getActiveDay();
+  const r = dayObj.chairs[chairId][idx];
+  if (!r) return;
+  const name = (document.getElementById('cxName') || {}).value ? document.getElementById('cxName').value.trim() : '';
+  const price = Math.max(0, Number((document.getElementById('cxPrice') || {}).value || 0) || 0);
+  const rateKey = (document.getElementById('cxRate') || {}).value || '';
+  if (!name) { toast('Escribe el nombre del adicional.', 'warn'); return; }
+  if (!Array.isArray(r.extras)) r.extras = [];
+  const prevTotal = getRowCatalogTotal(r);
+  r.extras.push({ id: uid('EXT'), serviceId: '', name: name, price: price, rateKey: rateKey });
+  applyRowPriceDelta(r, prevTotal, getRowCatalogTotal(r), chairId, idx);
+  saveState();
+  renderDaySheet(MN.ui.tab);
+  const wrap = document.getElementById('rowExtrasModalWrap');
+  if (wrap) wrap.innerHTML = renderRowExtrasModalBody(chairId, idx);
+  if (typeof MN.playUiSound === 'function') MN.playUiSound('cash');
+}
+
+function removeRowExtra(chairId, idx, extraIdx) {
+  const dayObj = getActiveDay();
+  const r = dayObj.chairs[chairId][idx];
+  if (!r || !Array.isArray(r.extras) || !r.extras[extraIdx]) return;
+  const prevTotal = getRowCatalogTotal(r);
+  const removed = r.extras.splice(extraIdx, 1)[0];
+  applyRowPriceDelta(r, prevTotal, getRowCatalogTotal(r), chairId, idx);
+  logPassive('DEL_EXTRA', MN.ui.tab + ' · ' + chairId + ' · ' + removed.name);
+  saveState();
+  renderDaySheet(MN.ui.tab);
+}
+
+function removeRowExtraModal(chairId, idx, extraIdx) {
+  removeRowExtra(chairId, idx, extraIdx);
+  const wrap = document.getElementById('rowExtrasModalWrap');
+  if (wrap) wrap.innerHTML = renderRowExtrasModalBody(chairId, idx);
 }
 
 function onChairRowEdit(chairId, idx, field, val) {
@@ -1057,6 +1337,8 @@ Object.assign(MN, {
   nowTimeStr: nowTimeStr,
   createDefaultState: createDefaultState,
   createWeekData: createWeekData,
+  createBlankManualBarberWeek: createBlankManualBarberWeek,
+  createBlankDayNumbers: createBlankDayNumbers,
   normalizeState: normalizeState,
   saveState: saveState,
   logPassive: logPassive,
@@ -1097,7 +1379,15 @@ Object.assign(window, {
   onChairRowEdit: onChairRowEdit,
   stampRowEnd: stampRowEnd,
   deleteChairRow: deleteChairRow,
-  printDayClose80mm: printDayClose80mm
+  printDayClose80mm: printDayClose80mm,
+  toggleCashBlockLock: toggleCashBlockLock,
+  onChairCellKeydown: onChairCellKeydown,
+  onDenomKeydown: onDenomKeydown,
+  openRowExtrasModal: openRowExtrasModal,
+  addCatalogExtraToRow: addCatalogExtraToRow,
+  addCustomExtraToRow: addCustomExtraToRow,
+  removeRowExtra: removeRowExtra,
+  removeRowExtraModal: removeRowExtraModal
 });
 
 })();

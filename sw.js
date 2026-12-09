@@ -1,4 +1,4 @@
-const CACHE_NAME = 'manonegra-pos-v2.0.0';
+const CACHE_NAME = 'manonegra-pos-v2.1.0';
 const ASSETS = [
   './',
   './index.html',
@@ -30,25 +30,30 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const req = event.request;
-  if (
-    req.mode === 'navigate' ||
-    req.url.endsWith('.html') ||
-    req.url.endsWith('.css') ||
-    req.url.endsWith('.js') ||
-    req.url.endsWith('version.json')
-  ) {
+  const isNav = req.mode === 'navigate';
+  const isCode = /\.(html|css|js)(\?.*)?$/i.test(req.url) || req.url.indexOf('version.json') !== -1;
+
+  if (isNav || isCode) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+          }
           return res;
         })
-        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
+        .catch(() =>
+          caches.match(req, { ignoreSearch: true }).then((r) => {
+            if (r) return r;
+            return isNav ? caches.match('./index.html') : Response.error();
+          })
+        )
     );
     return;
   }
+
   event.respondWith(
-    caches.match(req).then((cached) => cached || fetch(req))
+    caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req))
   );
 });
